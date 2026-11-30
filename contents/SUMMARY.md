@@ -41,6 +41,7 @@
   - [Binary Trees](./dsa/binary-trees.md)
   - [Binary Lifting](./dsa/binary-lifting.md)
   - [Tree Flattening](./dsa/tree-flattening.md)
+  - [Lowest Common Ancestor](./dsa/lca.md)
   - [Heavy-Light Decomposition](./dsa/heavy-light-decomposition.md)
 - [Graphs](./dsa/graphs.md)
   - [Graph Representations](./dsa/graph-representations.md)

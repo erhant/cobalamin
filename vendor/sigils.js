@@ -331,6 +331,19 @@ const SIGILS = {
 ...........
 ###.###.###`,
 
+  "dsa/lca": `
+.....+.....
+.....+.....
+....###....
+....###....
+...#...#...
+..#.....#..
+.##.....##.
+.##.....##.
++..#...#..+
+...##..##..
+...##..##..`,
+
   "dsa/heavy-light-decomposition": `
 .....##.....
 .....##.....
@@ -838,6 +851,7 @@ const LEVELS = {
   "dsa/mst": 2,
   "dsa/binary-lifting": 3,
   "dsa/tree-flattening": 3,
+  "dsa/lca": 3,
   "dsa/heavy-light-decomposition": 3,
   "dsa/strings": 2,
   "dsa/trie": 2,

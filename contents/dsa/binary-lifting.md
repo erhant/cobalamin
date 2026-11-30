@@ -75,7 +75,7 @@ function lca(u: number, v: number): number {
 
 Step 3 must go **high bit to low bit**: it's a greedy "find the largest jump that stays strictly below the LCA", the same descend-from-the-top pattern as binary search on bits. Skipping a jump because `up[j][u] === up[j][v]` doesn't mean that common node is the LCA — it may be far above it; the loop refines that bound downward.
 
-With LCA you get **path queries** for free:
+With LCA you get **path queries** for free (more in [Lowest Common Ancestor](./lca.md#uses)):
 
 $$
 \text{dist}(u, v) = \text{depth}[u] + \text{depth}[v] - 2 \cdot \text{depth}[\text{lca}(u, v)]
@@ -120,6 +120,6 @@ const LOG = 64;
 ## Notes
 
 - **Complexity**: $O(n \log n)$ build, $O(\log n)$ or $O(\log k)$ per query, $O(n \log n)$ space.
-- **Offline alternative**: if all LCA queries are known upfront, Tarjan's offline LCA ([Union-Find](./union-find.md)) answers them in near-linear total time. Binary lifting wins when queries arrive online.
-- **[Euler tour + sparse table](./tree-flattening.md#lca-via-euler-tour)** gives $O(1)$ LCA queries after $O(n \log n)$ preprocessing, but binary lifting is simpler and additionally gives k-th ancestor and path aggregates, which that method doesn't.
+- **Offline alternative**: if all LCA queries are known upfront, [Tarjan's offline LCA](./lca.md#tarjans-offline-algorithm) answers them in near-linear total time. Binary lifting wins when queries arrive online.
+- **[DFS order + sparse table](./lca.md#dfs-order--sparse-table)** gives $O(1)$ LCA queries after $O(n \log n)$ preprocessing, but binary lifting is simpler and additionally gives k-th ancestor and path aggregates, which that method doesn't.
 - The same doubling idea powers **[sparse tables](./sparse-table.md)** on arrays and **matrix exponentiation** — "precompute powers of two, decompose $k$ by its bits."

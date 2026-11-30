@@ -206,7 +206,7 @@ This runs in $O(V + E)$. Pick the start from the table: the vertex with $\text{o
 | Minimum spanning tree                | [Kruskal or Prim](./mst.md) | $O(E \log E)$, dense $O(V^2)$ |
 | Eulerian path / circuit              | Hierholzer                   | $O(V + E)$                   |
 | Subtree queries / ancestor test      | [Euler tour (tin / tout)](./tree-flattening.md) | $O(n)$ + range structure     |
-| LCA, $O(1)$ per query                | [Euler tour + sparse table](./tree-flattening.md#lca-via-euler-tour) | $O(n \log n)$ build          |
+| LCA, $O(1)$ per query                | [DFS order + sparse table](./lca.md#dfs-order--sparse-table) | $O(n \log n)$ build          |
 | LCA + k-th ancestor, $O(\log n)$     | [Binary Lifting](./binary-lifting.md) | $O(n \log n)$ build          |
 | Strongly connected components        | Tarjan / Kosaraju            | $O(V + E)$                   |
 | Bipartite check / 2-coloring         | BFS                          | $O(V + E)$                   |

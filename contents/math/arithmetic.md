@@ -122,7 +122,8 @@ Finds integers $x, y$ such that $a x + b y = \gcd(a, b)$. Essential for computin
 // Returns [g, x, y] where a*x + b*y = g = gcd(a, b)
 function xgcd(a: number, b: number): [number, number, number] {
   if (b === 0) {
-    return [a, 1, 0];
+    // keep g non-negative, like gcd
+    return a < 0 ? [-a, -1, 0] : [a, 1, 0];
   }
   const [g, x1, y1] = xgcd(b, a % b);
   // b*x1 + (a % b)*y1 = g

@@ -49,6 +49,7 @@ for (let i = n - 1; i > 0; i--) size[parent[order[i]]] += size[order[i]];
 | -------------------------------------------- | ------------------------------------------------------------ | ------------------------- |
 | $k$-th ancestor, LCA, static path aggregates | [Binary Lifting](./binary-lifting.md)                        | $O(\log n)$               |
 | Subtree query / update                       | [Tree Flattening](./tree-flattening.md) + a range structure   | $O(\log n)$               |
+| LCA, distances, offline path adds            | [Lowest Common Ancestor](./lca.md)                           | $O(1)$ to $O(\log n)$    |
 | Path query / update between any $u, v$       | [Heavy-Light Decomposition](./heavy-light-decomposition.md)  | $O(\log^2 n)$             |
 
-The last two turn tree questions into [Range Queries](./range-queries.md) over an array.
+Flattening and HLD turn tree questions into [Range Queries](./range-queries.md) over an array.

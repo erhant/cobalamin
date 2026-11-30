@@ -37,7 +37,7 @@ Each level `k` doubles the window, which is the same doubling idea as [Binary Li
 ## Uses
 
 - **Range min / max** on a static array, which is the classic RMQ problem.
-- **LCA in $O(1)$** via the [Euler tour](./tree-flattening.md#lca-via-euler-tour): LCA becomes a range-min query over depths.
+- **LCA in $O(1)$** via [DFS order](./lca.md#dfs-order--sparse-table): LCA becomes a range-min query over entry times.
 - **Binary search over a range property**: AND and GCD only shrink as the window grows, and OR only grows. So "the longest subarray from $i$ whose AND is still $\ge k$" is a binary search over $r$ with $O(1)$ checks.
 - **Non-idempotent operations in $O(\log n)$**: split $[l, r]$ into disjoint power-of-two windows, one per set bit of the length. This is rarely worth it over a prefix sum or a Fenwick tree.
 

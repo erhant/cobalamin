@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Personal notes on Data Structures & Algorithms, Mathematics, Cryptography, Rust, TypeScript, and miscellaneous tooling, authored as an [mdBook](https://rust-lang.github.io/mdBook/). All prose lives in `contents/` as Markdown; `book/` is the generated HTML output (gitignored but may be present locally — never edit it by hand).
+Personal notes on Data Structures & Algorithms, Mathematics, Cryptography, Rust, TypeScript, Python, AI Engineering, and miscellaneous tooling, authored as an [mdBook](https://rust-lang.github.io/mdBook/). All prose lives in `contents/` as Markdown; `book/` is the generated HTML output (gitignored but may be present locally — never edit it by hand).
 
 ## Commands
 
@@ -27,8 +27,8 @@ If `mdbook serve` fails, first check that both preprocessors are installed (`car
 
 **Always update `contents/SUMMARY.md` in the same change.** It is the table of contents mdBook reads to decide what to build — pages not listed there do not appear in the rendered book, and stale entries pointing at renamed/deleted files break the build.
 
-1. Create / rename / delete the `.md` file under the appropriate subdirectory of `contents/` (`dsa/`, `math/`, `cryptography/`, `rust/`, `typescript/`, `sql/`, `system-design/`, or `miscellaneous/`).
-2. Update the matching entry in `contents/SUMMARY.md` under the right top-level part (`# Data Structures & Algorithms`, `# Mathematics`, `# Cryptography`, `# Rust`, `# TypeScript`, `# SQL`, `# System Design`, `# Miscellaneous`) — adjust both the title and the path. Keep the SUMMARY title in line with the page's `#` heading (the sidebar may use a shorter form). `---` lines split a part into visual groups.
+1. Create / rename / delete the `.md` file under the appropriate subdirectory of `contents/` (`dsa/`, `math/`, `cryptography/`, `rust/`, `typescript/`, `python/`, `sql/`, `system-design/`, `ai/`, or `miscellaneous/`).
+2. Update the matching entry in `contents/SUMMARY.md` under the right top-level part (`# Data Structures & Algorithms`, `# Mathematics`, `# Cryptography`, `# Rust`, `# TypeScript`, `# Python`, `# SQL`, `# System Design`, `# AI Engineering`, `# Miscellaneous`) — adjust both the title and the path. Keep the SUMMARY title in line with the page's `#` heading (the sidebar may use a shorter form). `---` lines split a part into visual groups.
 
 This applies even to small edits: if you rename a page, fix the `SUMMARY.md` link; if you delete one, remove the line.
 
@@ -36,9 +36,10 @@ Each page also has a pixel-art sigil (sidebar + title icon). The grids live in `
 
 ## Conventions
 
-- Code examples are written in **TypeScript**, even for algorithm/crypto content (Rust pages use Rust, SQL pages use SQL).
+- Code examples are written in **TypeScript**, even for algorithm/crypto content (Rust pages use Rust, SQL pages use SQL, Python and AI Engineering pages use Python only).
 - A ` ```python ` block directly after a ` ```typescript ` block (nothing in between) renders as tabs, see `vendor/code-tabs.js`. Write the Python idiomatically (`heapq`, `bisect`, big ints) instead of translating line by line. New algorithm snippets get both.
 - **Comments go on their own line above the code they describe, never trailing it.** Write `// explain\nconst x = f();`, not `const x = f(); // explain`. Applies to every language in the book.
+- In `python/` and `ai/`, show a result as `# → value` on the line above the expression, and an expected error as `# raises X`. The blocks of a page run top to bottom as one script, so check them by running it before changing a value.
 - Math uses KaTeX inline (`$...$`) and display (`$$...$$`) syntax — not MathJax.
 - Diagrams use mermaid fenced blocks (` ```mermaid `).
 - The tone is terse/operational (see existing pages): lead with the idea, then a minimal working snippet, then edge cases or complexity notes. Avoid tutorial-style padding.

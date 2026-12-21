@@ -98,6 +98,19 @@
 - [Async & Timers](./typescript/async.md)
 - [Performance](./typescript/performance.md)
 
+# Python
+
+- [Comprehensions & Iteration](./python/iteration.md)
+- [Built-ins & Standard Library](./python/builtins.md)
+- [Gotchas](./python/gotchas.md)
+- [Async & the GIL](./python/async.md)
+
+---
+
+- [NumPy](./python/numpy.md)
+- [PyTorch](./python/pytorch.md)
+- [pandas](./python/pandas.md)
+
 # SQL
 
 - [SQL Basics](./sql/basics.md)
@@ -122,6 +135,13 @@
 ---
 
 - [Engineering Reading](./system-design/reading.md)
+
+# AI Engineering
+
+- [Training Loop](./ai/training.md)
+- [Attention & Transformers](./ai/transformers.md)
+- [Tokens & Sampling](./ai/sampling.md)
+- [Inference](./ai/inference.md)
 
 # Miscellaneous
 

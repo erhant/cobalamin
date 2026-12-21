@@ -1,19 +1,37 @@
 # Lowest Common Ancestor (LCA)
 
-The **lowest common ancestor** of $u$ and $v$ in a rooted tree is the deepest node that has both in its subtree. A node counts as its own ancestor, so if $u$ is above $v$, then $\operatorname{lca}(u, v) = u$. It is where the path $u \leadsto v$ stops going up and starts going down, so most path questions start by finding it.
+The **lowest common ancestor** of $u$ and $v$ in a rooted tree is the deepest node that has both in its subtree. A node counts as its own ancestor.
 
-| Situation                                    | Method                                                                  | Build         | Query       |
-| -------------------------------------------- | ----------------------------------------------------------------------- | ------------- | ----------- |
-| One query                                    | [Recursion](#single-query)                                              | none          | $O(n)$      |
-| One query, BST or parent pointers            | [Walk](#single-query)                                                   | none          | $O(h)$      |
-| Many, also k-th ancestor or path min/max     | [Binary Lifting](./binary-lifting.md#lowest-common-ancestor-lca)        | $O(n \log n)$ | $O(\log n)$ |
-| Many, fastest queries                        | [DFS order + sparse table](#dfs-order--sparse-table)                    | $O(n \log n)$ | $O(1)$      |
-| Many, all known upfront                      | [Tarjan's offline](#tarjans-offline-algorithm)                          | none          | near $O(1)$ amortized |
-| Path updates too                             | [Heavy-Light Decomposition](./heavy-light-decomposition.md)             | $O(n)$        | $O(\log n)$ |
+```mermaid
+graph TD
+  4 --> 2
+  4 --> 6
+  2 --> 1
+  2 --> 3
+```
+
+Walk up to the root from `1` and from `3`: `1 → 2 → 4` and `3 → 2 → 4`. **The LCA is where the two walks first meet**, here `2`. Every method below is a different way to find that meeting point, and all examples use this tree.
+
+| Situation                         | Method                                                           | Build         | Query                 |
+| --------------------------------- | ---------------------------------------------------------------- | ------------- | --------------------- |
+| One query                         | [Recursion](#binary-tree)                                        | none          | $O(n)$                |
+| One query, BST or parent pointers | [BST](#bst), [Parent Pointers](#parent-pointers)                 | none          | $O(h)$                |
+| Many, or path min / max           | [Binary Lifting](./binary-lifting.md#lowest-common-ancestor-lca) | $O(n \log n)$ | $O(\log n)$           |
+| Many, fastest queries             | [DFS order + sparse table](#dfs-order--sparse-table)             | $O(n \log n)$ | $O(1)$                |
+| Many, all known upfront           | [Tarjan's offline](#tarjans-offline-algorithm)                   | none          | near $O(1)$ amortized |
+| Path updates too                  | [Heavy-Light Decomposition](./heavy-light-decomposition.md)      | $O(n)$        | $O(\log n)$           |
 
 ## Single Query
 
-In a **binary tree**, ask each subtree which target it contains. If both sides answer, the paths meet here:
+### Binary Tree
+
+Each node asks its left and right subtrees: **did you find a target?**
+
+- Both say yes: they meet here.
+- One says yes: pass its answer up.
+- Neither: pass up `null`.
+
+For `(1, 3)`, node `2` hears yes from both sides. Node `4` hears yes only from the left, so it passes `2` up.
 
 ```typescript
 // assumes p and q are both in the tree
@@ -27,9 +45,34 @@ function lca(root: TreeNode | null, p: TreeNode, q: TreeNode): TreeNode | null {
 }
 ```
 
-It stops at the first target it meets without looking below it. That is fine when both exist (the other target is then either below, or found elsewhere), but wrong if one may be missing.
+A target answers for itself without looking below. For `(2, 1)`, nobody ever visits `1`, but `2` is still right: `1` exists and wasn't found elsewhere, so it must be below `2`.
 
-In a **BST**, descend until the values no longer lie on the same side:
+### If a Node May Be Missing
+
+That argument breaks if `1` might not exist. `(2, 1)` and `(2, 99)` both return `2`, because the answer says *where* a target was found, not *how many* were. So **count** the targets, and **search below** a target too, or a hidden one is never counted.
+
+```typescript
+// null unless both p and q are in the tree
+function lcaMaybe(root: TreeNode | null, p: TreeNode, q: TreeNode): TreeNode | null {
+  let found = 0;
+  function go(x: TreeNode | null): TreeNode | null {
+    if (x === null) return null;
+    // children first, so a target under another target is still counted
+    const l = go(x.left);
+    const r = go(x.right);
+    if (x === p) found++;
+    if (x === q) found++;
+    if (x === p || x === q) return x;
+    return l && r ? x : (l ?? r);
+  }
+  const ans = go(root);
+  return found === 2 ? ans : null;
+}
+```
+
+### BST
+
+The values say which way each target lies, so just walk down: **do both go the same way?** The first node where they don't is the LCA.
 
 ```typescript
 function lcaBST(root: TreeNode, p: TreeNode, q: TreeNode): TreeNode {
@@ -41,33 +84,42 @@ function lcaBST(root: TreeNode, p: TreeNode, q: TreeNode): TreeNode {
 }
 ```
 
-With **parent pointers** and no depths, this is the intersection of two [linked lists](./linked-lists.md). Walk both up, and restart each from the other's node on falling off the root. Both then cover the same total length, so they meet at the LCA:
+The walk never checks that the targets are there: `(1, 2.5)` returns `2`, where they *would* split. If one may be missing, look both up first.
+
+### Parent Pointers
+
+One node may be deeper, so walking up in step could miss the meeting point. **Make both walks equally long**: on falling off the root, restart from the *other* node. Both then cover "my path + your path" and reach the LCA together, as in the intersection of two [linked lists](./linked-lists.md).
 
 ```typescript
-function lcaParent(p: Node, q: Node): Node {
+function lcaParent(p: Node, q: Node): Node | null {
   let a: Node | null = p;
   let b: Node | null = q;
   while (a !== b) {
     a = a ? a.parent : q;
     b = b ? b.parent : p;
   }
-  return a!;
+  // null if they are in different trees: both fall off the end together
+  return a;
 }
 ```
 
 > [!TIP]
-> [236 Lowest Common Ancestor of a Binary Tree](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/) · [235 LCA of a Binary Search Tree](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/) · [1650 LCA of a Binary Tree III](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree-iii/) · [1123 LCA of Deepest Leaves](https://leetcode.com/problems/lowest-common-ancestor-of-deepest-leaves/)
+> [236 Lowest Common Ancestor of a Binary Tree](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/) · [1644 LCA of a Binary Tree II](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree-ii/) (may be missing) · [235 LCA of a Binary Search Tree](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/) · [1650 LCA of a Binary Tree III](https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree-iii/) · [1123 LCA of Deepest Leaves](https://leetcode.com/problems/lowest-common-ancestor-of-deepest-leaves/)
 
 ## Binary Lifting
 
-Lift the deeper node to the other's depth, then lift both together with the largest jumps that keep them apart. They end up as two children of the LCA. The code is in [Binary Lifting](./binary-lifting.md#lowest-common-ancestor-lca).
+The same walk up, **in big jumps**. Lift the deeper node to the other's depth, then try jumps of ..., 4, 2, 1 on both, taking one only if it keeps them apart. They stop just below the LCA. The code is in [Binary Lifting](./binary-lifting.md#lowest-common-ancestor-lca).
 
 ## DFS Order + Sparse Table
 
-Number nodes by DFS entry time `tin` (see [Tree Flattening](./tree-flattening.md)). For $u \ne v$ with $\text{tin}[u] < \text{tin}[v]$, look at the nodes entered in $(\text{tin}[u], \text{tin}[v]]$:
+**Turn the tree into a list.** Write the nodes in the order DFS enters them (see [Tree Flattening](./tree-flattening.md)), with each one's parent:
 
-- All of them are strictly inside the LCA's subtree, so none has a parent entered before the LCA.
-- One of them is the LCA's child on the way to $v$, and its parent is the LCA itself.
+| `tin`  | 0 | 1 | 2 | 3 | 4 |
+| ------ | - | - | - | - | - |
+| node   | 4 | 2 | 1 | 3 | 6 |
+| parent | - | 4 | 2 | 2 | 4 |
+
+To get from `1` to `6`, DFS must back up to their LCA and enter a new child of it. So with $u$ entered before $v$, look at the nodes entered **after $u$, up to and including $v$**: here `3` and `6`, with parents `2` and `4`. That new child is among them, and its parent is the LCA. The rest are also strictly below the LCA, so none of their parents was entered earlier.
 
 So the LCA is the **earliest-entered parent** in that range, a range-min that a [sparse table](./sparse-table.md) answers in $O(1)$.
 
@@ -106,11 +158,13 @@ function lca(u: number, v: number): number {
 }
 ```
 
-The textbook version records every node again after each child, then takes the shallowest one between two first occurrences. It is the same idea with a table over $2n - 1$ entries instead of $n$.
+The textbook version tours $2n - 1$ entries, repeating a node after each child, and takes the shallowest one in the range. Same idea, bigger table.
 
 ## Tarjan's Offline Algorithm
 
-With all queries known upfront, one DFS and a [Union-Find](./union-find.md) are enough. After finishing a child, merge its set into its parent. When the DFS is at $u$, a visited $v$ then has as its representative the deepest ancestor of $v$ that is still open, which is $\operatorname{lca}(u, v)$.
+**Let one DFS do the climbing for all queries.** When it finishes a subtree, glue it to its parent with a [Union-Find](./union-find.md). Finishing `1` glues it to `2`, so when DFS reaches `3`, the answer to `(1, 3)` is whatever `1` is glued to: `2`.
+
+In general, a visited $v$ is glued to its deepest ancestor that is still unfinished. That is exactly where the path to the current node $u$ branches off, so it is their LCA.
 
 ```typescript
 function offlineLca(adj: number[][], queries: [number, number][]): number[] {
@@ -141,18 +195,24 @@ function offlineLca(adj: number[][], queries: [number, number][]): number[] {
 }
 ```
 
-The direction of `union` matters. It needs the basic DSU, which hangs `x` under `y`. With union by rank or size, keep a separate `top[root]` holding the open ancestor. The DFS recurses to the tree's depth, so use an explicit stack for $n \gtrsim 10^4$.
+This needs the basic DSU, where `union(x, y)` hangs `x` under `y`. With union by rank or size, store the open ancestor separately per root. The DFS is recursive, so use an explicit stack for deep trees.
+
+## Edge Cases
+
+- **One node above the other, or the same node twice**: nothing special. A walk includes its start, so `2 → 4` and `1 → 2 → 4` meet at `2`.
+- **A missing node**: only `lcaMaybe` checks. The plain recursion and the BST walk can return a wrong node silently.
+- **Different trees of a forest**: the walks never meet. Compare component ids first, or add a fake root above every tree. If that comes out as the LCA, the trees were different.
 
 ## Uses
 
 Write $w = \operatorname{lca}(u, v)$.
 
 - **Distance**: $\text{depth}[u] + \text{depth}[v] - 2 \cdot \text{depth}[w]$. With weighted edges, use the distance from the root in place of depth.
-- **Path sum over nodes**: with $S[x]$ the sum from the root to $x$ (inclusive), it is $S[u] + S[v] - 2 \cdot S[w] + \text{val}[w]$. This works for any invertible operation. For min and max, use [Binary Lifting](./binary-lifting.md#aggregates-along-jumps) aggregates.
+- **Path sum over nodes**: $S[u] + S[v] - 2 \cdot S[w] + \text{val}[w]$, with $S[x]$ the sum from the root to $x$. Min and max can't be subtracted, so use [Binary Lifting](./binary-lifting.md#aggregates-along-jumps).
 - **Is $x$ on the path?** Iff $\text{dist}(u, x) + \text{dist}(x, v) = \text{dist}(u, v)$.
-- **Closest node on the path to $x$**: among $\operatorname{lca}(u, v)$, $\operatorname{lca}(u, x)$ and $\operatorname{lca}(v, x)$, the deepest one. It is also where the three paths between $u$, $v$ and $x$ meet.
-- **Different root $r$**: that same deepest one, with $x = r$, is the LCA when the tree is rooted at $r$. No rebuild needed.
-- **Add along many paths, read once at the end**: a [difference array](./prefix-diff.md) on the tree. Mark the ends, cancel at the LCA, then sum subtrees bottom-up:
+- **Closest node to $x$ on the path**: the deepest of $\operatorname{lca}(u, v)$, $\operatorname{lca}(u, x)$ and $\operatorname{lca}(v, x)$.
+- **LCA under a different root $r$**: the same formula with $x = r$. No rebuild needed.
+- **Add along many paths, read once at the end**: a [difference array](./prefix-diff.md) on the tree. Mark the ends, cancel at the LCA, then sum bottom-up:
 
 ```typescript
 // nodes: +d on every node of the path u ~> v
@@ -165,7 +225,7 @@ if (parent[w] !== -1) diff[parent[w]] -= d;
 for (let i = n - 1; i > 0; i--) diff[parent[order[i]]] += diff[order[i]];
 ```
 
-For edges, store each edge's value on its child node and replace the two cancelling lines with `diff[w] -= 2 * d`.
+For edges, let each node stand for the edge to its parent, and cancel with just `diff[w] -= 2 * d`.
 
 > [!TIP]
 > [2846 Minimum Edge Weight Equilibrium Queries in a Tree](https://leetcode.com/problems/minimum-edge-weight-equilibrium-queries-in-a-tree/) · [2277 Closest Node to Path in Tree](https://leetcode.com/problems/closest-node-to-path-in-tree/) · [2646 Minimize the Total Price of the Trips](https://leetcode.com/problems/minimize-the-total-price-of-the-trips/) (path difference) · [2509 Cycle Length Queries in a Tree](https://leetcode.com/problems/cycle-length-queries-in-a-tree/)

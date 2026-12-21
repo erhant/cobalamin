@@ -53,6 +53,16 @@ function preorder(node: TreeNode | null, result: number[]) {
 }
 ```
 
+```python
+def preorder(node, result):
+    if not node:
+        return
+    # visit
+    result.append(node.val)
+    preorder(node.left, result)
+    preorder(node.right, result)
+```
+
 Swap the `push` line to middle for inorder, to end for postorder.
 
 ### Iterative with Stack
@@ -80,6 +90,22 @@ function preorder(root: TreeNode): number[] {
 }
 ```
 
+```python
+def preorder(root):
+    result, stack = [], [root]
+    while stack:
+        node = stack.pop()
+        # visit immediately
+        result.append(node.val)
+        # right first
+        if node.right:
+            stack.append(node.right)
+        # so left pops first
+        if node.left:
+            stack.append(node.left)
+    return result
+```
+
 **Inorder** — go as far left as possible, then visit, then go right:
 
 ```typescript
@@ -105,6 +131,23 @@ function inorder(root: TreeNode): number[] {
 }
 ```
 
+```python
+def inorder(root):
+    result, stack = [], []
+    cur = root
+    while cur or stack:
+        # drill down left
+        while cur:
+            stack.append(cur)
+            cur = cur.left
+        # visit
+        cur = stack.pop()
+        result.append(cur.val)
+        # go right
+        cur = cur.right
+    return result
+```
+
 **Postorder** — trick: do a modified preorder (cur, right, left) and reverse the result:
 
 ```typescript
@@ -125,6 +168,23 @@ function postorder(root: TreeNode): number[] {
   // reverse: cur,right,left → left,right,cur
   return result.reverse();
 }
+```
+
+```python
+def postorder(root):
+    result, stack = [], [root]
+    while stack:
+        node = stack.pop()
+        # cur
+        result.append(node.val)
+        # left first
+        if node.left:
+            stack.append(node.left)
+        # so right pops first
+        if node.right:
+            stack.append(node.right)
+    # reverse: cur,right,left becomes left,right,cur
+    return result[::-1]
 ```
 
 This works because postorder (`left, right, cur`) is the reverse of a modified preorder (`cur, right, left`).
@@ -160,6 +220,24 @@ while (stack.length) {
 }
 ```
 
+```python
+# (node, depth)
+stack = [(root, 0)]
+
+while stack:
+    node, depth = stack.pop()
+    # first at this depth = rightmost
+    if depth == len(result):
+        result.append(node.val)
+
+    # left first
+    if node.left:
+        stack.append((node.left, depth + 1))
+    # so right pops first
+    if node.right:
+        stack.append((node.right, depth + 1))
+```
+
 Since right children are popped first, the first node seen at each depth is always the rightmost. The `depth === result.length` check ensures we only record it once per level.
 
 > [!TIP]
@@ -176,6 +254,11 @@ To detect duplicate subtrees, serialize each subtree into a string key.
 ```typescript
 // left, right: keys of the children, "NULL" for a missing child
 const key = `${node.val}_${left}_${right}`;
+```
+
+```python
+# left, right: keys of the children, "NULL" for a missing child
+key = f"{node.val}_{left}_{right}"
 ```
 
 **Inorder** and **postorder** are ambiguous without explicit grouping:
@@ -211,6 +294,15 @@ Preorder, tree B:     "1_NULL_1_NULL_NULL"   (different — preorder disambiguat
 const key = `(${left})${node.val}(${right})`;
 // uniform, safe
 const key = `(${node.val},${left},${right})`;
+```
+
+```python
+# inorder, safe
+key = f"({left}){node.val}({right})"
+# uniform, safe
+key = f"({node.val},{left},{right})"
+# or skip strings: tuples are hashable
+key = (node.val, left, right)
 ```
 
 The parens explicitly encode tree structure, making ordering irrelevant.
@@ -256,6 +348,23 @@ function dfs(node: TreeNode | null, depth: number, idx: bigint) {
   dfs(node.left, depth + 1, 2n * idx);
   dfs(node.right, depth + 1, 2n * idx + 1n);
 }
+```
+
+```python
+first_at = {}
+max_width = 0
+
+# call as dfs(root, 0, 1); ints don't overflow, however deep the tree is
+def dfs(node, depth, idx):
+    global max_width
+    if not node:
+        return
+    # left goes first, so the first node seen at a depth is the leftmost
+    first = first_at.setdefault(depth, idx)
+    max_width = max(max_width, idx - first + 1)
+
+    dfs(node.left, depth + 1, 2 * idx)
+    dfs(node.right, depth + 1, 2 * idx + 1)
 ```
 
 Use `BigInt` since indices double each level and pass $2^{53}$ (the limit of exact `number` integers) past depth 53.

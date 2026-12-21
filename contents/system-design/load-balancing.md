@@ -29,7 +29,7 @@ A common stack is both: an L4 tier spreads connections over a fleet of L7 proxie
 
 **Power of two choices.** With $n$ balls into $n$ bins, uniform random gives a max load of $\Theta(\log n / \log\log n)$; letting each ball pick the lighter of two random bins drops it to $\log_2 \log n + O(1)$. Intuition: one extra sample almost never lands you on the worst bin twice, so overloaded backends stop receiving traffic. It also degrades gracefully with **stale load info**: pure least-connections makes every balancer pile onto the same "least loaded" backend (herding), while random sampling spreads that error.
 
-```ts
+```typescript
 type Backend = { id: string; inflight: number };
 
 // pick two distinct backends at random, route to the less loaded one
@@ -43,6 +43,15 @@ function pickP2C(backends: Backend[]): Backend {
   const b = backends[j];
   return a.inflight <= b.inflight ? a : b;
 }
+```
+
+```python
+import random
+
+# pick two distinct backends at random, route to the less loaded one
+def pick_p2c(backends):
+    pair = random.sample(backends, min(2, len(backends)))
+    return min(pair, key=lambda b: b.inflight)
 ```
 
 In a simulation of $10^5$ never-finishing requests over 100 backends, the busiest backend sits ~120 above the mean with random picks and ~2 above it with P2C.

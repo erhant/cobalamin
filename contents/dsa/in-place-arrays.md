@@ -27,6 +27,18 @@ function cyclicSort(nums: number[]): void {
 }
 ```
 
+```python
+def cyclic_sort(nums):
+    i = 0
+    while i < len(nums):
+        # where nums[i] belongs; keep it in a variable, since the swap changes nums[i]
+        t = nums[i] - 1
+        if nums[i] != nums[t]:
+            nums[i], nums[t] = nums[t], nums[i]
+        else:
+            i += 1
+```
+
 The inner swap is conditional on `nums[i] !== nums[target]` — not on `nums[i] !== i + 1` — so duplicates don't loop. Each swap places at least one value into its final slot, so the total swap count is $\le n$: **$O(n)$ time, $O(1)$ space**.
 
 ### First Missing Positive
@@ -50,6 +62,16 @@ function firstMissingPositive(nums: number[]): number {
 }
 ```
 
+```python
+def first_missing_positive(nums):
+    n = len(nums)
+    for i in range(n):
+        # v is in range and its home slot v - 1 doesn't hold it yet
+        while 1 <= (v := nums[i]) <= n and nums[v - 1] != v:
+            nums[i], nums[v - 1] = nums[v - 1], v
+    return next((i + 1 for i, v in enumerate(nums) if v != i + 1), n + 1)
+```
+
 The clever observation: the answer is in $[1, n + 1]$. Values outside $[1, n]$ are irrelevant — there are at most $n$ slots, so at most $n$ distinct positives in range can be present. Any "gap" in the slot layout reveals the smallest missing positive.
 
 > [!TIP]
@@ -70,6 +92,19 @@ function findDuplicates(nums: number[]): number[] {
   }
   return out;
 }
+```
+
+```python
+def find_duplicates(nums):
+    out = []
+    for x in nums:
+        # x may itself have been negated by an earlier mark
+        x = abs(x)
+        if nums[x - 1] < 0:
+            out.append(x)
+        else:
+            nums[x - 1] *= -1
+    return out
 ```
 
 On the second sighting of value $v$, the slot at index $v - 1$ is already negative — that's how you detect a duplicate. **$O(n)$ time, $O(1)$ extra space**.
@@ -106,6 +141,20 @@ function rotate(matrix: number[][]): void {
 }
 ```
 
+```python
+def rotate(matrix):
+    n = len(matrix)
+    for i in range(n):
+        for j in range(i + 1, n):
+            matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]
+    for row in matrix:
+        row.reverse()
+
+# if a new matrix is fine, reverse the rows and transpose
+def rotated(matrix):
+    return [list(row) for row in zip(*matrix[::-1])]
+```
+
 Why it works: transposition sends $(i, j) \to (j, i)$; reversing each row sends $(j, i) \to (j, n - 1 - i)$. The composed mapping $(i, j) \to (j, n - 1 - i)$ is exactly a 90° clockwise rotation. For counter-clockwise, swap the steps (reverse each row, then transpose).
 
 The triangle traversal `j = i + 1` avoids re-swapping the same pair twice — only the strictly-above-diagonal slots are touched. **$O(n^2)$ time** (you have to read every cell), **$O(1)$ extra space**.
@@ -137,6 +186,19 @@ function findDuplicate(nums: number[]): number {
   }
   return slow;
 }
+```
+
+```python
+def find_duplicate(nums):
+    # phase 1: fast gains one step per move, so they meet inside the cycle
+    slow, fast = nums[nums[0]], nums[nums[nums[0]]]
+    while slow != fast:
+        slow, fast = nums[slow], nums[nums[fast]]
+    # phase 2: same speed from the start and the meeting point; they meet at the entrance
+    slow = nums[0]
+    while slow != fast:
+        slow, fast = nums[slow], nums[fast]
+    return slow
 ```
 
 $O(n)$ time, $O(1)$ space, **non-destructive** — sign-marking modifies the array. The duality is striking: the same algorithm that finds a cycle in a linked list finds a duplicate in a constrained array, because they're the same problem under a different visualization.

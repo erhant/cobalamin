@@ -63,6 +63,27 @@ function countWithDigitSum(N: number, s: number): number {
 }
 ```
 
+```python
+from functools import cache
+
+# Count integers in [0, N] whose decimal digits sum to s.
+def count_with_digit_sum(N, s):
+    digits = [int(c) for c in str(N)]
+
+    # caching tight states too is harmless: there is only one per pos
+    @cache
+    def solve(pos, sum_so_far, tight):
+        if pos == len(digits):
+            return int(sum_so_far == s)
+        limit = digits[pos] if tight else 9
+        return sum(
+            solve(pos + 1, sum_so_far + d, tight and d == limit)
+            for d in range(limit + 1)
+        )
+
+    return solve(0, 0, True)
+```
+
 No `leadingZero` here: leading zeros add $0$ to the sum, so they're harmless.
 
 ## Recipe

@@ -28,6 +28,18 @@ function winTable(n: number, moves: number[]): boolean[] {
 console.log(winTable(20, [1, 3, 4]).map((w) => (w ? "N" : "P")).join(""));
 ```
 
+```python
+def win_table(n, moves):
+    win = [False] * (n + 1)
+    for i in range(1, n + 1):
+        # winning iff some move reaches a losing position
+        win[i] = any(m <= i and not win[i - m] for m in moves)
+    return win
+
+# PNPNNNNPNPNNNNPNPNNNN
+print("".join("N" if w else "P" for w in win_table(20, [1, 3, 4])))
+```
+
 Printing the table is the standard trick when $n$ is large (up to $10^{18}$): subtraction games are eventually periodic. Here the period is 7, and $n$ loses iff $n \bmod 7 \in \{0, 2\}$. Guess the period from the table, then answer in $O(1)$.
 
 For a general state (tuples, strings, boards), memoize `win(state)` in a `Map` keyed by a canonical encoding, and return early on the first losing child.
@@ -59,6 +71,22 @@ function nimMove(piles: number[]): [number, number] | null {
 
 // [0, 1]: shrink pile 0 from 3 to 1
 nimMove([3, 4, 5]);
+```
+
+```python
+from functools import reduce
+from operator import xor
+
+def nim_move(piles):
+    x = reduce(xor, piles)
+    # already losing: no move restores XOR = 0
+    if x == 0:
+        return None
+    # only piles with x's top bit set satisfy the condition, and there is at least one
+    return next((i, p ^ x) for i, p in enumerate(piles) if p ^ x < p)
+
+# (0, 1): shrink pile 0 from 3 to 1
+nim_move([3, 4, 5])
 ```
 
 **Misère Nim:** play as in normal Nim, unless every pile has size $\le 1$. Then the player to move wins iff the number of non-empty piles is even.
@@ -99,6 +127,22 @@ function grundySubtraction(n: number, moves: number[]): number[] {
 grundySubtraction(14, [1, 3, 4]);
 ```
 
+```python
+from itertools import count
+
+def mex(s):
+    return next(m for m in count() if m not in s)
+
+def grundy_subtraction(n, moves):
+    g = [0] * (n + 1)
+    for i in range(1, n + 1):
+        g[i] = mex({g[i - m] for m in moves if m <= i})
+    return g
+
+# 0 1 0 1 2 3 2 0 1 0 1 2 3 2 0
+grundy_subtraction(14, [1, 3, 4])
+```
+
 Several piles under the $\{1, 3, 4\}$ rule: the first player wins iff $\bigoplus g(a_i) \ne 0$.
 
 ### Splitting into subgames
@@ -116,6 +160,15 @@ function grundysGame(n: number): number[] {
   }
   return g;
 }
+```
+
+```python
+def grundys_game(n):
+    g = [0] * (n + 1)
+    for i in range(3, n + 1):
+        # i = a + (i - a), with a < i - a
+        g[i] = mex({g[a] ^ g[i - a] for a in range(1, (i + 1) // 2)})
+    return g
 ```
 
 Computing the table is $O(n^2)$. For Grundy's game, $g(n) = 0$ for only 41 values of $n$, the largest being 1222; computations far beyond that find no more, so CSES-sized inputs reduce to a lookup. The same idea covers **Lasker's Nim** (remove stones, or split a pile into two), whose pattern is $g(4k+1) = 4k+1$, $g(4k+2) = 4k+2$, $g(4k+3) = 4k+4$, $g(4k+4) = 4k+3$. It also covers **several tokens on a board**, where each token is its own game and the board's value is the XOR of the tokens' values.
@@ -167,6 +220,21 @@ function scoreDiff(a: number[]): number {
 
 // first player wins iff the difference is >= 0 (Predict the Winner counts ties as wins)
 scoreDiff([1, 5, 233, 7]);
+```
+
+```python
+def score_diff(a):
+    n = len(a)
+    # dp[i][j] = mover's total minus opponent's total on a[i..j]
+    dp = [[0] * n for _ in range(n)]
+    for i in reversed(range(n)):
+        dp[i][i] = a[i]
+        for j in range(i + 1, n):
+            dp[i][j] = max(a[i] - dp[i + 1][j], a[j] - dp[i][j - 1])
+    return dp[0][n - 1]
+
+# first player wins iff the difference is >= 0 (Predict the Winner counts ties as wins)
+score_diff([1, 5, 233, 7])
 ```
 
 This runs in $O(n^2)$ time and space. For Stone Game III, where a player takes 1 to 3 stones from the front, the state is one-dimensional: $dp[i] = \max_{k \le 3}\big(\sum a[i..i+k) - dp[i+k]\big)$.

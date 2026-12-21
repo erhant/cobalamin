@@ -77,6 +77,28 @@ class Ring {
 }
 ```
 
+```python
+from bisect import bisect_left
+from hashlib import md5
+
+# 32-bit position on the ring from the first 4 bytes of md5
+# not the built-in hash(): it is randomized per process for strings
+def ring_hash(s):
+    return int.from_bytes(md5(s.encode()).digest()[:4], "big")
+
+class Ring:
+    def __init__(self, nodes, vnodes=100):
+        # sorted vnode positions, with the owning node at the same index
+        ring = sorted((ring_hash(f"{n}#{i}"), n) for n in nodes for i in range(vnodes))
+        self.points = [p for p, _ in ring]
+        self.owners = [n for _, n in ring]
+
+    # first vnode clockwise from the key's position, wrapping to index 0
+    def lookup(self, key):
+        i = bisect_left(self.points, ring_hash(key))
+        return self.owners[i % len(self.owners)]
+```
+
 Lookup is $O(\log(N \cdot V))$ for $V$ vnodes per node. Empirical check, 100k keys going from 4 to 5 nodes:
 
 ```typescript
@@ -87,6 +109,15 @@ const ringMoved = keys.filter((k) => before.lookup(k) !== after.lookup(k)).lengt
 const modMoved = keys.filter((k) => hash(k) % 4 !== hash(k) % 5).length;
 // ring: 0.20975, mod-N: 0.79729
 console.log(`ring: ${ringMoved / keys.length}, mod-N: ${modMoved / keys.length}`);
+```
+
+```python
+keys = [f"user:{i}" for i in range(100_000)]
+before, after = Ring("abcd"), Ring("abcde")
+ring_moved = sum(before.lookup(k) != after.lookup(k) for k in keys)
+mod_moved = sum(ring_hash(k) % 4 != ring_hash(k) % 5 for k in keys)
+# ring: 0.20975, mod-N: 0.79729
+print(f"ring: {ring_moved / len(keys)}, mod-N: {mod_moved / len(keys)}")
 ```
 
 The ring moves ~21% (ideal $1/5$), and every moved key lands on `e`; mod-N moves ~80%.

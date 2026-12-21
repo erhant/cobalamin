@@ -37,6 +37,21 @@ function binarySearch(arr: number[], target: number): number {
 }
 ```
 
+```python
+def binary_search(arr, target):
+    l, r = 0, len(arr) - 1
+    while l <= r:
+        mid = (l + r) // 2
+        if arr[mid] == target:
+            return mid
+        if arr[mid] < target:
+            l = mid + 1
+        else:
+            r = mid - 1
+    # not found
+    return -1
+```
+
 You can use this when you need to distinguish "found it" from "not found" at the element level, i.e. simply searching for an element.
 
 > [!TIP]
@@ -59,6 +74,20 @@ while (l < r) {
 return l;
 ```
 
+```python
+def partition_point(n, predicate):
+    # r = n, so "past the end" stays a representable answer
+    l, r = 0, n
+    while l < r:
+        mid = (l + r) // 2
+        if predicate(mid):
+            r = mid
+        else:
+            l = mid + 1
+    # first index where predicate holds; == n if none do
+    return l
+```
+
 Terminates with `l === r`, which is the answer. `mid` is never "checked off" as the answer — it only narrows the range, so don't put an `=== target` early-return inside this loop.
 
 Once you see the "first true" framing, **every `lowerBound` / `upperBound` / "minimum X such that ..." problem is the same algorithm with a different predicate.** This is the pattern worth internalizing; in C++ STL it's literally called `std::partition_point`.
@@ -79,7 +108,7 @@ Once you see the "first true" framing, **every `lowerBound` / `upperBound` / "mi
 >
 > The `(r + l) >>> 1` pattern is a common shorthand for `Math.floor((l + r) / 2)`, but bitwise ops coerce to 32-bit integers: `>>>` breaks once `l + r` reaches $2^{32}$, and `>> 1` already at $2^{31}$. That's fine for array indices, but not for search-on-the-answer ranges like $[0, 10^{12}]$; use `Math.floor` there.
 >
-> In fixed-width languages (C++, Java), `l + r` itself can overflow. JS numbers are exact up to $2^{53}$, but the portable form is `l + Math.floor((r - l) / 2)`.
+> In fixed-width languages (C++, Java), `l + r` itself can overflow. JS numbers are exact up to $2^{53}$, but the portable form is `l + Math.floor((r - l) / 2)`. Python integers never overflow, so `(l + r) // 2` is always fine.
 
 ## `lowerBound` and `upperBound`
 
@@ -109,12 +138,36 @@ function upperBound(arr: number[], val: number): number {
 }
 ```
 
+```python
+from bisect import bisect_left, bisect_right
+
+arr = [1, 3, 3, 3, 7]
+# lower bound: first index where arr[idx] >= 3, so 1
+lo = bisect_left(arr, 3)
+# upper bound: first index where arr[idx] > 3, so 4
+hi = bisect_right(arr, 3)
+```
+
 Note: `r = arr.length` (not `length - 1`), so "insert at end" is a representable answer.
 
 Two handy consequences:
 
 - **Count of `val`** in a sorted array: `upperBound(a, val) - lowerBound(a, val)`.
 - **Exact-match check** built from a boundary search: `const i = lowerBound(a, val); return i < a.length && a[i] === val;`.
+
+### Built-ins
+
+| | `lowerBound` | `upperBound` |
+| --- | --- | --- |
+| Python `bisect` | `bisect_left(a, x)` | `bisect_right(a, x)` |
+| JS [lodash](https://lodash.com/docs/#sortedIndex) | `_.sortedIndex(a, x)` | `_.sortedLastIndex(a, x)` |
+| JS [d3-array](https://d3js.org/d3-array/bisect) | `bisectLeft(a, x)` | `bisectRight(a, x)` |
+| C++ | `lower_bound` | `upper_bound` |
+
+- JS has nothing in the standard library, but LeetCode preloads lodash as `_`.
+- To search by a field, use `_.sortedIndexBy(a, obj, (o) => o.t)`, which takes a whole object, or `bisect_left(a, t, key=lambda o: o.t)` (Python 3.10+), which takes the key itself.
+- `bisect` does any boundary search too, since `False < True`: `bisect_left(range(n), True, key=predicate)` is the `partitionPoint` above.
+- `insort(a, x)` inserts in sorted order. The search is $O(\log n)$, but shifting the elements is still $O(n)$.
 
 ## Binary Search over Computed Values
 
@@ -139,7 +192,22 @@ function isPerfectSquare(n: number): boolean {
 }
 ```
 
-$O(\log n)$ — avoids floating-point issues with `Math.sqrt`. For $n > 2^{53}$, use `BigInt`.
+```python
+def is_perfect_square(n):
+    l, r = 0, n
+    while l <= r:
+        mid = (l + r) // 2
+        sq = mid * mid
+        if sq == n:
+            return True
+        if sq < n:
+            l = mid + 1
+        else:
+            r = mid - 1
+    return False
+```
+
+$O(\log n)$ — avoids floating-point issues with `Math.sqrt`. For $n > 2^{53}$, use `BigInt`. In Python, `math.isqrt(n) ** 2 == n` is exact at any size.
 
 ### Integer Square Root ($\lfloor \sqrt{x} \rfloor$)
 
@@ -159,7 +227,20 @@ function mySqrt(x: number): number {
 }
 ```
 
-Why `r`: every $m < l$ has $m^2 \le x$ and every $m > r$ has $m^2 > x$. The loop exits with `l === r + 1`, so `r` is the last value that fits. Handles `x = 0` cleanly too.
+```python
+def my_sqrt(x):
+    l, r = 0, x
+    while l <= r:
+        mid = (l + r) // 2
+        if mid * mid <= x:
+            l = mid + 1
+        else:
+            r = mid - 1
+    # largest m with m*m <= x
+    return r
+```
+
+Why `r`: every $m < l$ has $m^2 \le x$ and every $m > r$ has $m^2 > x$. The loop exits with `l === r + 1`, so `r` is the last value that fits. Handles `x = 0` cleanly too. Python has this function built in as `math.isqrt(x)`.
 
 **Common trap.** Don't return `mid` from the boundary form. `mid` is the last midpoint probed, not the loop's invariant — it can land on either side of the answer. Return the invariant instead: `r` in the closed form above, or phrase it as "first $m$ with $m^2 > x$" and return `l - 1`.
 
@@ -188,6 +269,19 @@ while (lo < hi) {
   else hi = mid - 1;
 }
 return lo;
+```
+
+```python
+def last_true(lo, hi, feasible):
+    # largest d in [lo, hi] with feasible(d), assuming feasible(lo)
+    while lo < hi:
+        # bias up
+        mid = (lo + hi + 1) // 2
+        if feasible(mid):
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
 ```
 
 The `+1` bias matters. When `hi - lo === 1` and `feasible(lo)` holds, plain `(lo + hi) >> 1` rounds down to `lo`, `lo = mid` is a no-op, and the loop stalls. Rounding up forces `mid === hi`, so progress is guaranteed.
@@ -221,6 +315,28 @@ function maxMinDistance(pos: number[], k: number): number {
   }
   return lo;
 }
+```
+
+```python
+def max_min_distance(pos, k):
+    pos = sorted(pos)
+
+    def feasible(d):
+        placed, last = 1, pos[0]
+        for p in pos:
+            if p - last >= d:
+                placed += 1
+                last = p
+        return placed >= k
+
+    lo, hi = 1, pos[-1] - pos[0]
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if feasible(mid):
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
 ```
 
 $O(n \log n)$ for the sort plus $O(n \log(\text{range}))$ for the search.

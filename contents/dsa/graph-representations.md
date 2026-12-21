@@ -29,6 +29,21 @@ for (const [u, v, w] of edges) {
 }
 ```
 
+```python
+# not [[]] * n, which repeats the same list object
+adj = [[] for _ in range(n)]
+for u, v in edges:
+    adj[u].append(v)
+    # drop this line for directed graphs
+    adj[v].append(u)
+
+# weighted:
+wadj = [[] for _ in range(n)]
+for u, v, w in weighted_edges:
+    wadj[u].append((v, w))
+    wadj[v].append((u, w))
+```
+
 $O(V + E)$ space. Iterating a vertex's neighbors is $O(\deg(u))$.
 
 Useful variants:
@@ -48,6 +63,15 @@ edges.forEach(([u, v], id) => {
   adj[v].push([u, id]);
 });
 const used = new Array(edges.length).fill(false);
+```
+
+```python
+# adj[u]: (neighbor, edge id)
+adj = [[] for _ in range(n)]
+for i, (u, v) in enumerate(edges):
+    adj[u].append((v, i))
+    adj[v].append((u, i))
+used = [False] * len(edges)
 ```
 
 For bridges and articulation points, the ID also replaces the "skip the parent" check. Skip the **edge** you arrived by, not the parent vertex, so parallel edges are handled correctly.
@@ -82,6 +106,28 @@ for (const [u, v] of edges) to[pos[u]++] = v;
 for (let i = start[u]; i < start[u + 1]; i++) visit(to[i]);
 ```
 
+```python
+from array import array
+from itertools import accumulate
+
+# counting sort of edges by source vertex
+deg = [0] * n
+for u, _ in edges:
+    deg[u] += 1
+# start[u] = number of edges with source < u
+start = array("i", accumulate(deg, initial=0))
+to = array("i", [0]) * len(edges)
+# next free slot per vertex
+pos = start[:n]
+for u, v in edges:
+    to[pos[u]] = v
+    pos[u] += 1
+
+# neighbors of u: to[start[u]:start[u + 1]]
+for i in range(start[u], start[u + 1]):
+    visit(to[i])
+```
+
 It holds the same information as an adjacency list, and it's usually several times faster and smaller in JS. The trade-off is that the graph is fixed after building. For an undirected graph, push both directions into `edges` first.
 
 ## Implicit Graphs
@@ -107,6 +153,15 @@ for (const [dr, dc] of DIRS) {
   if (grid[nr][nc] === BLOCKED) continue;
   // visit (nr, nc)
 }
+```
+
+```python
+for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+    nr, nc = r + dr, c + dc
+    # the lower bound matters: grid[-1] is the last row, not an error
+    if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] != BLOCKED:
+        # visit (nr, nc)
+        ...
 ```
 
 "Number of islands", "rotting oranges", "shortest path in a binary matrix", "flood fill", "word search": all grid-as-graph. Use BFS when the question is "fewest steps", and DFS when it's "is it reachable" or "how big is this component".

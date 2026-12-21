@@ -2,11 +2,18 @@
 
 A cryptographic hash function $H: \{0,1\}^{\ast} \to \{0,1\}^{n}$ maps arbitrary-length input to a fixed $n$-bit digest. Deterministic, fast, and, ideally, indistinguishable from a random function.
 
-```ts
+```typescript
 import { createHash } from "node:crypto";
 
 const digest = createHash("sha256").update("hello").digest("hex");
 // 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+```
+
+```python
+from hashlib import sha256
+
+digest = sha256(b"hello").hexdigest()
+# 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
 ```
 
 In proofs we often idealize $H$ as a **random oracle**: a function returning a uniformly random output for each fresh input, consistent on repeats. Real constructions only approximate this.
@@ -62,7 +69,7 @@ Fixes:
 - **SHA-3 / BLAKE2/3**: no exposed state, so a keyed hash is a fine MAC (KMAC, BLAKE2's key parameter).
 - **Truncation**: SHA-512/256 and SHA-384 drop part of the state, so the attacker can't resume.
 
-```ts
+```typescript
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 const key = Buffer.from("secret-key");
@@ -70,6 +77,16 @@ const tag = createHmac("sha256", key).update("amount=100").digest();
 
 // verify in constant time, never with ===
 const ok = timingSafeEqual(tag, createHmac("sha256", key).update("amount=100").digest());
+```
+
+```python
+import hmac
+
+key = b"secret-key"
+tag = hmac.digest(key, b"amount=100", "sha256")
+
+# verify in constant time, never with ==
+ok = hmac.compare_digest(tag, hmac.digest(key, b"amount=100", "sha256"))
 ```
 
 ## Merkle Trees
@@ -86,7 +103,7 @@ graph TD
 
 Proof for $x_2$ is $[l_3, n_{01}]$: compute $\text{node}(\text{node}(\text{leaf}(x_2), l_3), n_{01})$ and compare with the root. Leaves and nodes use the tagged `leafHash` / `nodeHash` from [Domain Separation](#domain-separation) below; without the tags, an internal node passes as a leaf.
 
-```ts
+```typescript
 // leafHash, nodeHash: see Domain Separation
 type Step = { hash: Buffer; left: boolean };
 
@@ -113,6 +130,26 @@ function verify(leaf: Buffer, proof: Step[], root: Buffer): boolean {
 }
 ```
 
+```python
+# leaf_hash, node_hash: see Domain Separation
+def merkle_root(entries):
+    level = [leaf_hash(e) for e in entries]
+    while len(level) > 1:
+        nxt = [node_hash(l, r) for l, r in zip(level[::2], level[1::2])]
+        # odd one out is promoted unchanged (RFC 6962 shape)
+        if len(level) % 2:
+            nxt.append(level[-1])
+        level = nxt
+    return level[0]
+
+# proof: (sibling hash, whether the sibling sits on the left) pairs, bottom-up
+def verify(leaf, proof, root):
+    acc = leaf_hash(leaf)
+    for sibling, left in proof:
+        acc = node_hash(sibling, acc) if left else node_hash(acc, sibling)
+    return acc == root
+```
+
 Edge cases:
 
 - **Odd levels.** Promote the lone node (RFC 6962) rather than duplicating it. Bitcoin duplicates, so lists $[a, b, c]$ and $[a, b, c, c]$ share a root (CVE-2012-2459).
@@ -129,7 +166,7 @@ $$
 \text{leaf} = H(\texttt{0x00} \,\|\, x), \qquad \text{node} = H(\texttt{0x01} \,\|\, L \,\|\, R)
 $$
 
-```ts
+```typescript
 import { createHash } from "node:crypto";
 
 const h = (tag: number, ...parts: Buffer[]) =>
@@ -139,6 +176,16 @@ const h = (tag: number, ...parts: Buffer[]) =>
 
 const leafHash = (entry: Buffer) => h(0x00, entry);
 const nodeHash = (l: Buffer, r: Buffer) => h(0x01, l, r);
+```
+
+```python
+from hashlib import sha256
+
+def leaf_hash(entry):
+    return sha256(b"\x00" + entry).digest()
+
+def node_hash(l, r):
+    return sha256(b"\x01" + l + r).digest()
 ```
 
 A 1-byte tag is only safe when the rest of the input parses unambiguously; with variable-length fields, length-prefix them or use a unique context string like `"MyProto-v1:leaf"`. Standard primitives bake this in: HKDF's `info`, the `DST` in `hash_to_curve` (RFC 9380), cSHAKE's customization string, TLS 1.3's secret labels.

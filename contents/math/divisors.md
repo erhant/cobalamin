@@ -23,6 +23,17 @@ function divisors(n: number): number[] {
 }
 ```
 
+```python
+from math import isqrt
+
+def divisors(n):
+    small = [d for d in range(1, isqrt(n) + 1) if n % d == 0]
+    # the other half of each pair, skipping a square root that pairs with itself
+    large = [n // d for d in reversed(small) if d * d != n]
+    # both are ascending, and small ends before large starts
+    return small + large
+```
+
 This is $O(\sqrt{n})$, and the output comes out sorted for free.
 
 **How many divisors can there be?** Far fewer than $\sqrt{n}$. The maximum $\tau(n)$ is 128 for $n \le 10^5$, 240 for $n \le 10^6$, 1344 for $n \le 10^9$, and 103680 for $n \le 10^{18}$. So an inner loop over the divisors of $n$ is usually cheap. Enumerating them is the bottleneck, not iterating over them.
@@ -64,6 +75,18 @@ function divisorsFromFactors(factors: number[]): number[] {
 }
 ```
 
+```python
+from collections import Counter
+
+# factors: prime factors with repetition, e.g. from the SPF `factor`
+def divisors_from_factors(factors):
+    divs = [1]
+    for p, e in Counter(factors).items():
+        divs = [d * p**k for d in divs for k in range(e + 1)]
+    # unsorted: sort if order matters
+    return divs
+```
+
 > [!TIP]
 > [2521 Distinct Prime Factors of Product of Array](https://leetcode.com/problems/distinct-prime-factors-of-product-of-array/) · [1735 Count Ways to Make Array With Product](https://leetcode.com/problems/count-ways-to-make-array-with-product/)
 
@@ -80,6 +103,16 @@ function divisorLists(N: number): number[][] {
   // each list comes out sorted, because d increases
   return divs;
 }
+```
+
+```python
+def divisor_lists(N):
+    divs = [[] for _ in range(N + 1)]
+    for d in range(1, N + 1):
+        for m in range(d, N + 1, d):
+            divs[m].append(d)
+    # each list comes out sorted, because d increases
+    return divs
 ```
 
 The cost is the harmonic sum $\sum_{d=1}^{N} N/d = O(N \log N)$. Replace `push(d)` with `cnt[m]++` or `sum[m] += d` to sieve $\tau$ or $\sigma$ without storing the lists. Storing the lists takes $O(N \log N)$ memory, about $1.4 \cdot 10^7$ numbers for $N = 10^6$. If that's too much, use the SPF sieve and generate divisors on demand.
@@ -102,6 +135,22 @@ function gcdPairCounts(a: number[]): number[] {
   }
   return exact;
 }
+```
+
+```python
+# exact[g] = number of pairs (i < j) with gcd(a[i], a[j]) == g
+def gcd_pair_counts(a):
+    M = max(a)
+    freq = [0] * (M + 1)
+    for x in a:
+        freq[x] += 1
+    exact = [0] * (M + 1)
+    for g in range(M, 0, -1):
+        # elements divisible by g: every g-th slot
+        c = sum(freq[g::g])
+        # subtract pairs whose gcd is a larger multiple of g
+        exact[g] = c * (c - 1) // 2 - sum(exact[2 * g :: g])
+    return exact
 ```
 
 This runs in $O(M \log M)$, where $M$ is the largest value, and doesn't depend on $n^2$.
@@ -131,6 +180,19 @@ function sumTau(n: number): number {
   }
   return s;
 }
+```
+
+```python
+def sum_tau(n):
+    s = 0
+    d = 1
+    while d <= n:
+        q = n // d
+        # largest d' with n // d' == q
+        last = n // q
+        s += q * (last - d + 1)
+        d = last + 1
+    return s
 ```
 
 This is $O(\sqrt{n})$, so it works even for $n \approx 10^{12}$ where no sieve fits. Replace the block size `last - d + 1` with the block sum $d + (d + 1) + \dots + \text{last}$ to get $\sum_{k \le n} \sigma(k)$.

@@ -37,6 +37,7 @@ Each page also has a pixel-art sigil (sidebar + title icon). The grids live in `
 ## Conventions
 
 - Code examples are written in **TypeScript**, even for algorithm/crypto content (Rust pages use Rust, SQL pages use SQL).
+- A ` ```python ` block directly after a ` ```typescript ` block (nothing in between) renders as tabs, see `vendor/code-tabs.js`. Write the Python idiomatically (`heapq`, `bisect`, big ints) instead of translating line by line. New algorithm snippets get both.
 - **Comments go on their own line above the code they describe, never trailing it.** Write `// explain\nconst x = f();`, not `const x = f(); // explain`. Applies to every language in the book.
 - Math uses KaTeX inline (`$...$`) and display (`$$...$$`) syntax — not MathJax.
 - Diagrams use mermaid fenced blocks (` ```mermaid `).

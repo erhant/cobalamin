@@ -38,6 +38,34 @@ class Trie {
 }
 ```
 
+```python
+class Trie:
+    # a node is a dict from character to child; the key None marks the end of a word
+    def __init__(self):
+        self.root = {}
+
+    def insert(self, word):
+        node = self.root
+        for c in word:
+            node = node.setdefault(c, {})
+        node[None] = True
+
+    def _walk(self, prefix):
+        node = self.root
+        for c in prefix:
+            if c not in node:
+                return None
+            node = node[c]
+        return node
+
+    def search(self, word):
+        node = self._walk(word)
+        return node is not None and None in node
+
+    def starts_with(self, prefix):
+        return self._walk(prefix) is not None
+```
+
 Insert / search / prefix-check are all $O(L)$ where `L` is the word length, independent of the dictionary size.
 
 Extends to **Aho-Corasick** (KMP over a trie) for matching many patterns at once in $O(n + m + z)$, for text length `n`, total pattern length `m`, and `z` matches.
@@ -93,6 +121,39 @@ class BinaryTrie {
     return res;
   }
 }
+```
+
+```python
+class BinaryTrie:
+    # B: bit width, e.g. 31 for non-negative 32-bit ints
+    def __init__(self, B=31):
+        self.B = B
+        # child[node][bit], node 0 is the root
+        # 0 also means "no child", which is safe because the root is never anyone's child
+        self.child = [[0, 0]]
+
+    def insert(self, x):
+        node = 0
+        for b in reversed(range(self.B)):
+            bit = x >> b & 1
+            if not self.child[node][bit]:
+                # the new node's id is the current node count
+                self.child[node][bit] = len(self.child)
+                self.child.append([0, 0])
+            node = self.child[node][bit]
+
+    # max of x ^ y over inserted y; the trie must be non-empty
+    def max_xor(self, x):
+        node = res = 0
+        for b in reversed(range(self.B)):
+            # the opposite of x's bit makes this bit of x ^ y a 1
+            want = x >> b & 1 ^ 1
+            if self.child[node][want]:
+                res |= 1 << b
+                node = self.child[node][want]
+            else:
+                node = self.child[node][want ^ 1]
+        return res
 ```
 
 Each operation is $O(B)$. The flat `child` array avoids allocating an object per node, which matters at $10^5$ numbers × 31 levels. Add a `count` per node to support deletion, as in the section above.

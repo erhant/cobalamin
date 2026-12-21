@@ -51,6 +51,26 @@ function mergeSort(a: number[]): number[] {
 }
 ```
 
+```python
+def merge_sort(a):
+    if len(a) <= 1:
+        return a
+    mid = len(a) // 2
+    left, right = merge_sort(a[:mid]), merge_sort(a[mid:])
+    out = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        # <= takes from the left on ties, which keeps the sort stable
+        if left[i] <= right[j]:
+            out.append(left[i])
+            i += 1
+        else:
+            out.append(right[j])
+            j += 1
+    # one of the two is already empty
+    return out + left[i:] + right[j:]
+```
+
 The slices allocate on every call. For speed, sort in place with a single shared buffer and pass index ranges instead.
 
 **Counting inversions.** An inversion is a pair $i < j$ with $a[i] > a[j]$. During a merge, whenever an element is taken from the **right** half, it's smaller than every element still waiting in the left half. So it forms `left.length - i` inversions at once. Adding that count to the merge step counts all inversions in $O(n \log n)$:
@@ -78,6 +98,29 @@ function countInversions(a: number[], lo = 0, hi = a.length, buf = new Array(a.l
   for (let t = lo; t < hi; t++) a[t] = buf[t];
   return inv;
 }
+```
+
+```python
+# returns (sorted copy, number of inversions)
+def count_inversions(a):
+    if len(a) <= 1:
+        return a, 0
+    mid = len(a) // 2
+    left, x = count_inversions(a[:mid])
+    right, y = count_inversions(a[mid:])
+    inv = x + y
+    out = []
+    i = j = 0
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:
+            out.append(left[i])
+            i += 1
+        else:
+            # right[j] jumps ahead of every element remaining in left
+            inv += len(left) - i
+            out.append(right[j])
+            j += 1
+    return out + left[i:] + right[j:], inv
 ```
 
 The same trick handles "count pairs $i < j$ with $a[i] > 2 \cdot a[j]$" (LC 493). Count the pairs with a separate two-pointer pass over the two sorted halves, then merge as usual. A [Fenwick Tree](./fenwick-tree.md) over compressed values is the other standard way to count inversions.
@@ -114,6 +157,31 @@ function quickSort(a: number[], lo = 0, hi = a.length - 1): void {
 }
 ```
 
+```python
+from random import randint
+
+def quick_sort(a, lo=0, hi=None):
+    if hi is None:
+        hi = len(a) - 1
+    if lo >= hi:
+        return
+    # random pivot: sorted or adversarial input no longer forces O(n^2)
+    p = randint(lo, hi)
+    # park the pivot at the end, out of the scan's way
+    a[p], a[hi] = a[hi], a[p]
+    pivot = a[hi]
+    # Lomuto partition: a[lo:store] < pivot
+    store = lo
+    for i in range(lo, hi):
+        if a[i] < pivot:
+            a[i], a[store] = a[store], a[i]
+            store += 1
+    # drop the pivot into its final slot, right after the smaller block
+    a[store], a[hi] = a[hi], a[store]
+    quick_sort(a, lo, store - 1)
+    quick_sort(a, store + 1, hi)
+```
+
 The average is $O(n \log n)$ and the worst case is $O(n^2)$. The worst case happens when each pivot is the minimum or maximum, so every partition peels off only one element.
 
 - **A random pivot** fixes adversarial and sorted inputs. Always pivoting on the first or last element degrades to $O(n^2)$ on already-sorted arrays, which is exactly what test cases contain.
@@ -147,6 +215,24 @@ function partition3(a: number[], lo: number, hi: number, pivot: number): [number
 }
 ```
 
+```python
+# partitions a[lo..hi] around pivot; returns (lt, gt), the bounds of the equal block
+def partition3(a, lo, hi, pivot):
+    lt, i, gt = lo, lo, hi
+    while i <= gt:
+        if a[i] < pivot:
+            a[i], a[lt] = a[lt], a[i]
+            lt += 1
+            i += 1
+        elif a[i] > pivot:
+            # the swapped-in element is unexamined, so don't advance i
+            a[i], a[gt] = a[gt], a[i]
+            gt -= 1
+        else:
+            i += 1
+    return lt, gt
+```
+
 This is the full solution to "sort colors" (LC 75) with pivot $1$. In quicksort, recurse only on `[lo, lt - 1]` and `[gt + 1, hi]`.
 
 ### Quickselect
@@ -168,7 +254,26 @@ function quickSelect(a: number[], k: number): number {
 }
 ```
 
+```python
+from random import randint
+
+# k is 0-indexed; reorders a
+def quick_select(a, k):
+    lo, hi = 0, len(a) - 1
+    while True:
+        pivot = a[randint(lo, hi)]
+        lt, gt = partition3(a, lo, hi, pivot)
+        if k < lt:
+            hi = lt - 1
+        elif k > gt:
+            lo = gt + 1
+        else:
+            return pivot
+```
+
 The three-way partition makes it safe on inputs with many duplicates. Afterwards, `a` is partitioned around position $k$: everything before it is $\le a[k]$ and everything after is $\ge a[k]$. So the $k$ smallest elements come for free as `a.slice(0, k)`, in no particular order.
+
+**Built-ins**: C++ has it as `std::nth_element`. Python's `heapq.nsmallest(k, a)` returns the $k$ smallest in $O(n \log k)$, which is usually fast enough.
 
 > [!TIP]
 > [215 Kth Largest Element in an Array](https://leetcode.com/problems/kth-largest-element-in-an-array/) · [75 Sort Colors](https://leetcode.com/problems/sort-colors/) · [973 K Closest Points to Origin](https://leetcode.com/problems/k-closest-points-to-origin/) · [324 Wiggle Sort II](https://leetcode.com/problems/wiggle-sort-ii/)
@@ -190,6 +295,15 @@ function countingSort(a: number[], k: number): number[] {
 }
 ```
 
+```python
+# a[i] in [0, k)
+def counting_sort(a, k):
+    cnt = [0] * k
+    for x in a:
+        cnt[x] += 1
+    return [v for v in range(k) for _ in range(cnt[v])]
+```
+
 For keys in $[\min, \max]$, offset by `min` so that $k = \max - \min + 1$. It's only worth it when $k$ is comparable to $n$. With $k = 10^9$, the count array alone doesn't fit.
 
 **Sorting records by key, stably.** When the items carry data beyond the key, writing back "key $v$, `cnt[v]` times" loses the data. Instead, turn the counts into **starting positions** with a prefix sum, then place each item at its key's next free slot. Going through the input in order keeps equal keys in their original order:
@@ -205,6 +319,22 @@ function countingSortBy<T>(items: T[], key: (x: T) => number, k: number): T[] {
   for (const x of items) out[start[key(x)]++] = x;
   return out;
 }
+```
+
+```python
+from itertools import accumulate
+
+def counting_sort_by(items, key, k):
+    cnt = [0] * k
+    for x in items:
+        cnt[key(x)] += 1
+    # start[v]: first output index for key v
+    start = list(accumulate(cnt, initial=0))
+    out = [None] * len(items)
+    for x in items:
+        out[start[key(x)]] = x
+        start[key(x)] += 1
+    return out
 ```
 
 This is the same construction as the [CSR](./graph-representations.md#flat-arrays-csr) adjacency layout.

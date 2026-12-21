@@ -79,7 +79,7 @@ Treat reads and writes as separate problems. They scale differently: reads with 
 
 Assume 200M DAU. Each user posts 2 tweets/day and loads 100 tweets' worth of timeline per day. A stored tweet is about 1 KB with metadata.
 
-```ts
+```typescript
 const DAY = 86_400;
 
 function estimate(dau: number, writesPerUser: number, readsPerUser: number, bytesPerWrite: number, peak = 3) {
@@ -98,6 +98,25 @@ function estimate(dau: number, writesPerUser: number, readsPerUser: number, byte
 
 // { writeQps: ~4.6k, readQps: ~231k, peakReadQps: ~694k, storagePerYearTB: 146, cacheGB: 80 }
 estimate(200e6, 2, 100, 1_000);
+```
+
+```python
+DAY = 86_400
+
+def estimate(dau, writes_per_user, reads_per_user, bytes_per_write, peak=3):
+    read_qps = dau * reads_per_user / DAY
+    bytes_per_day = dau * writes_per_user * bytes_per_write
+    return {
+        "write_qps": dau * writes_per_user / DAY,
+        "read_qps": read_qps,
+        "peak_read_qps": read_qps * peak,
+        "storage_per_year_tb": bytes_per_day * 365 / 1e12,
+        # 20% of one day's writes is the hot set
+        "cache_gb": 0.2 * bytes_per_day / 1e9,
+    }
+
+# write_qps ~4.6k, read_qps ~231k, peak_read_qps ~694k, storage_per_year_tb 146, cache_gb 80
+estimate(200e6, 2, 100, 1_000)
 ```
 
 What the numbers mean:

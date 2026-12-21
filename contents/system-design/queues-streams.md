@@ -59,7 +59,7 @@ Retries break ordering too: if message 1 fails and is retried later while messag
 
 **Retries** need exponential backoff with jitter. Without jitter, every client that failed at the same moment retries at the same moment, and the retry wave knocks the dependency over again.
 
-```ts
+```typescript
 // "full jitter": sleep a uniform random time in [0, min(cap, base * 2^attempt)]
 function backoff(attempt: number, baseMs = 100, capMs = 10_000): number {
   return Math.random() * Math.min(capMs, baseMs * 2 ** attempt);
@@ -76,6 +76,25 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 5): Promise<T> {
     }
   }
 }
+```
+
+```python
+import asyncio
+import random
+
+# "full jitter": sleep a uniform random time in [0, min(cap, base * 2^attempt)], in seconds
+def backoff(attempt, base=0.1, cap=10):
+    return random.uniform(0, min(cap, base * 2**attempt))
+
+async def with_retry(fn, max_attempts=5):
+    for attempt in range(max_attempts):
+        try:
+            return await fn()
+        except Exception:
+            # out of attempts: surface the error so the message can go to the DLQ
+            if attempt + 1 == max_attempts:
+                raise
+            await asyncio.sleep(backoff(attempt))
 ```
 
 Only retry transient errors (timeouts, `503`, throttling). A validation error will fail identically every time.

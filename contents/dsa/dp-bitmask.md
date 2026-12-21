@@ -67,6 +67,33 @@ function tsp(d: number[][]): number {
 }
 ```
 
+```python
+from math import inf
+
+def tsp(d):
+    n = len(d)
+    full = (1 << n) - 1
+    dp = [[inf] * n for _ in range(1 << n)]
+    # started at city 0, only city 0 visited
+    dp[1][0] = 0
+
+    # odd masks only: every reachable mask contains city 0
+    for mask in range(1, full + 1, 2):
+        for i in range(n):
+            # unreachable, which includes i not being in mask
+            if dp[mask][i] == inf:
+                continue
+            for j in range(n):
+                # already visited
+                if mask >> j & 1:
+                    continue
+                nxt = mask | 1 << j
+                dp[nxt][j] = min(dp[nxt][j], dp[mask][i] + d[i][j])
+
+    # close the tour back to city 0
+    return min(dp[full][i] + d[i][0] for i in range(1, n))
+```
+
 > [!TIP]
 > [943 Find the Shortest Superstring](https://leetcode.com/problems/find-the-shortest-superstring/) · [847 Shortest Path Visiting All Nodes](https://leetcode.com/problems/shortest-path-visiting-all-nodes/) (BFS-flavored bitmask) · [980 Unique Paths III](https://leetcode.com/problems/unique-paths-iii/)
 
@@ -103,6 +130,24 @@ function assignmentCost(cost: number[][]): number {
 }
 ```
 
+```python
+from math import inf
+
+def assignment_cost(cost):
+    n = len(cost)
+    dp = [0] + [inf] * ((1 << n) - 1)
+    # the full mask has no one left to assign, so stop before it
+    for mask in range((1 << n) - 1):
+        # worker index = how many jobs assigned so far
+        w = mask.bit_count()
+        for j in range(n):
+            if mask >> j & 1:
+                continue
+            nxt = mask | 1 << j
+            dp[nxt] = min(dp[nxt], dp[mask] + cost[w][j])
+    return dp[-1]
+```
+
 > [!TIP]
 > [1066 Campus Bikes II](https://leetcode.com/problems/campus-bikes-ii/) · [1947 Maximum Compatibility Score Sum](https://leetcode.com/problems/maximum-compatibility-score-sum/) · [1879 Minimum XOR Sum of Two Arrays](https://leetcode.com/problems/minimum-xor-sum-of-two-arrays/)
 
@@ -114,6 +159,13 @@ When a transition splits `mask` into two parts (partition into groups, set cover
 for (let s = mask; s > 0; s = (s - 1) & mask) {
   // process submask s
 }
+```
+
+```python
+s = mask
+while s:
+    # process submask s
+    s = (s - 1) & mask
 ```
 
 Total work across all masks is $O(3^n)$ — each pair $(\text{sub}, \text{mask})$ with $\text{sub} \subseteq \text{mask}$ is visited once, and there are $3^n$ such pairs (each element is either: out of mask, in mask & sub, or in mask & ~sub).
@@ -134,6 +186,18 @@ function sosDP(g: number[]): number[] {
       if (mask & (1 << k)) f[mask] += f[mask ^ (1 << k)];
   return f;
 }
+```
+
+```python
+def sos_dp(g):
+    f = g[:]
+    bit = 1
+    while bit < len(f):
+        for mask in range(len(f)):
+            if mask & bit:
+                f[mask] += f[mask ^ bit]
+        bit <<= 1
+    return f
 ```
 
 ### Broken profile DP

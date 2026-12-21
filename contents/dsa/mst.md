@@ -26,6 +26,24 @@ function kruskal(n: number, edges: [number, number, number][]): number {
 }
 ```
 
+```python
+# edges: (u, v, w) tuples; returns the MST weight, or -1 if the graph is disconnected
+def kruskal(n, edges):
+    uf = UnionFind(n)
+    total = used = 0
+    for u, v, w in sorted(edges, key=lambda e: e[2]):
+        # same component already: this edge would close a cycle
+        if uf.find(u) == uf.find(v):
+            continue
+        uf.union(u, v)
+        total += w
+        used += 1
+        # a tree has n - 1 edges, so stop early
+        if used == n - 1:
+            break
+    return total if used == n - 1 else -1
+```
+
 The cost is $O(E \log E)$, dominated by the sort. The DSU work is $O(E \cdot \alpha(V))$. Kruskal takes the edge list directly, so it's the natural pick when the input arrives that way.
 
 ## Prim (Grow From a Vertex + Heap)
@@ -57,6 +75,29 @@ function prim(adj: [number, number][][]): number {
 }
 ```
 
+```python
+from heapq import heappush, heappop
+
+# adj: weighted adjacency list; returns the MST weight, or -1 if the graph is disconnected
+def prim(adj):
+    in_tree = [False] * len(adj)
+    # (weight, node); seed: vertex 0 joins for free
+    pq = [(0, 0)]
+    total = count = 0
+    while pq:
+        w, u = heappop(pq)
+        # stale entry: u was already reached by a lighter edge
+        if in_tree[u]:
+            continue
+        in_tree[u] = True
+        total += w
+        count += 1
+        for v, wv in adj[u]:
+            if not in_tree[v]:
+                heappush(pq, (wv, v))
+    return total if count == len(adj) else -1
+```
+
 This is $O(E \log V)$. The heap holds up to $E$ entries, and $\log E \le 2 \log V$, so the two bounds match.
 
 It looks almost identical to Dijkstra. The only difference is the heap key: Prim uses the **edge weight** `wv`, while Dijkstra uses the **path length** `d + w`.
@@ -86,6 +127,24 @@ function primDense(n: number, cost: (u: number, v: number) => number): number {
   }
   return total;
 }
+```
+
+```python
+from math import inf
+
+# cost(u, v): weight of edge u-v, computed on demand
+def prim_dense(n, cost):
+    # best[v]: lightest edge from the tree to v, only for vertices still outside
+    best = {v: inf for v in range(n)}
+    best[0] = 0
+    total = 0
+    while best:
+        # move the closest outside vertex into the tree
+        u = min(best, key=best.get)
+        total += best.pop(u)
+        for v in best:
+            best[v] = min(best[v], cost(u, v))
+    return total
 ```
 
 ## Notes

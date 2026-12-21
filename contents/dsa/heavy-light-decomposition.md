@@ -42,6 +42,45 @@ sizes(0);
 decompose(0, 0);
 ```
 
+```python
+parent = [-1] * n
+depth = [0] * n
+size = [1] * n
+heavy = [-1] * n
+# top node of u's chain
+head = [0] * n
+# u's index in the flattened array
+pos = [0] * n
+
+def sizes(u):
+    for v in adj[u]:
+        if v == parent[u]:
+            continue
+        parent[v] = u
+        depth[v] = depth[u] + 1
+        sizes(v)
+        size[u] += size[v]
+        if heavy[u] == -1 or size[v] > size[heavy[u]]:
+            heavy[u] = v
+
+timer = 0
+
+def decompose(u, h):
+    global timer
+    head[u] = h
+    pos[u] = timer
+    timer += 1
+    # heavy child continues the chain; every light child starts its own
+    if heavy[u] != -1:
+        decompose(heavy[u], h)
+    for v in adj[u]:
+        if v != parent[u] and v != heavy[u]:
+            decompose(v, v)
+
+sizes(0)
+decompose(0, 0)
+```
+
 ## Path Queries
 
 Store node $u$'s value at index `pos[u]` of an [`IterativeSegTree`](./segment-tree.md#iterative-bottom-up-form). To query the path $u \leadsto v$, repeatedly take the endpoint whose chain head is deeper, consume its chain segment, and jump above the head. While the heads differ, the deeper head is strictly below the LCA, so the jump never overshoots. Once both are on the same chain, one final range finishes it:
@@ -65,6 +104,29 @@ function pathSum(u: number, v: number): number {
 }
 
 const setValue = (u: number, x: number) => seg.update(pos[u], x);
+```
+
+```python
+base = [0] * n
+for u in range(n):
+    base[pos[u]] = val[u]
+seg = IterativeSegTree(base)
+
+def path_sum(u, v):
+    res = 0
+    while head[u] != head[v]:
+        if depth[head[u]] < depth[head[v]]:
+            u, v = v, u
+        # head[u]..u is one contiguous block, thanks to the heavy-first DFS
+        res += seg.query(pos[head[u]], pos[u])
+        u = parent[head[u]]
+    if depth[u] > depth[v]:
+        u, v = v, u
+    # u is now the LCA
+    return res + seg.query(pos[u], pos[v])
+
+def set_value(u, x):
+    seg.update(pos[u], x)
 ```
 
 Swap the sum for any monoid (max, min, gcd). For **path updates**, use the lazy segment tree and apply the update to the same ranges.

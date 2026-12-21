@@ -45,6 +45,19 @@ function lca(root: TreeNode | null, p: TreeNode, q: TreeNode): TreeNode | null {
 }
 ```
 
+```python
+# assumes p and q are both in the tree
+def lca(root, p, q):
+    if root is None or root is p or root is q:
+        return root
+    l = lca(root.left, p, q)
+    r = lca(root.right, p, q)
+    # one target on each side: root is where they split
+    if l and r:
+        return root
+    return l or r
+```
+
 A target answers for itself without looking below. For `(2, 1)`, nobody ever visits `1`, but `2` is still right: `1` exists and wasn't found elsewhere, so it must be below `2`.
 
 ### If a Node May Be Missing
@@ -70,6 +83,26 @@ function lcaMaybe(root: TreeNode | null, p: TreeNode, q: TreeNode): TreeNode | n
 }
 ```
 
+```python
+# None unless both p and q are in the tree
+def lca_maybe(root, p, q):
+    found = 0
+
+    def go(x):
+        nonlocal found
+        if x is None:
+            return None
+        # children first, so a target under another target is still counted
+        l, r = go(x.left), go(x.right)
+        found += (x is p) + (x is q)
+        if x is p or x is q or (l and r):
+            return x
+        return l or r
+
+    ans = go(root)
+    return ans if found == 2 else None
+```
+
 ### BST
 
 The values say which way each target lies, so just walk down: **do both go the same way?** The first node where they don't is the LCA.
@@ -82,6 +115,15 @@ function lcaBST(root: TreeNode, p: TreeNode, q: TreeNode): TreeNode {
     else return root;
   }
 }
+```
+
+```python
+def lca_bst(root, p, q):
+    lo, hi = sorted((p.val, q.val))
+    # both on the same side until lo <= root.val <= hi
+    while not lo <= root.val <= hi:
+        root = root.left if hi < root.val else root.right
+    return root
 ```
 
 The walk never checks that the targets are there: `(1, 2.5)` returns `2`, where they *would* split. If one may be missing, look both up first.
@@ -101,6 +143,16 @@ function lcaParent(p: Node, q: Node): Node | null {
   // null if they are in different trees: both fall off the end together
   return a;
 }
+```
+
+```python
+def lca_parent(p, q):
+    a, b = p, q
+    while a is not b:
+        a = a.parent if a else q
+        b = b.parent if b else p
+    # None if they are in different trees: both fall off the end together
+    return a
 ```
 
 > [!TIP]
@@ -158,6 +210,36 @@ function lca(u: number, v: number): number {
 }
 ```
 
+```python
+# order[t] = node entered at time t, sp[0][t] = tin of its parent
+tin = [0] * n
+order = []
+sp = [[]]
+
+# explicit stack of (node, parent), so deep trees don't overflow
+stack = [(0, -1)]
+while stack:
+    u, p = stack.pop()
+    tin[u] = len(order)
+    order.append(u)
+    sp[0].append(0 if p == -1 else tin[p])
+    stack.extend((v, u) for v in adj[u] if v != p)
+
+half = 1
+while 2 * half <= n:
+    # zip stops at the last full window
+    sp.append([min(x, y) for x, y in zip(sp[-1], sp[-1][half:])])
+    half *= 2
+
+def lca(u, v):
+    if u == v:
+        return u
+    l, r = sorted((tin[u], tin[v]))
+    # the range is (l, r], covered by two overlapping windows of length 2^k
+    k = (r - l).bit_length() - 1
+    return order[min(sp[k][l + 1], sp[k][r - (1 << k) + 1])]
+```
+
 The textbook version tours $2n - 1$ entries, repeating a node after each child, and takes the shallowest one in the range. Same idea, bigger table.
 
 ## Tarjan's Offline Algorithm
@@ -195,6 +277,36 @@ function offlineLca(adj: number[][], queries: [number, number][]): number[] {
 }
 ```
 
+```python
+def offline_lca(adj, queries):
+    n = len(adj)
+    # the queries touching each node, as (other end, query index)
+    at = [[] for _ in range(n)]
+    for i, (u, v) in enumerate(queries):
+        at[u].append((v, i))
+        at[v].append((u, i))
+
+    ans = [None] * len(queries)
+    seen = [False] * n
+    uf = UnionFind(n)
+
+    def dfs(u, p):
+        seen[u] = True
+        for v in adj[u]:
+            if v == p:
+                continue
+            dfs(v, u)
+            # v's set hangs under u, so u becomes the representative
+            uf.union(v, u)
+        # answered once, by whichever endpoint is finished second
+        for v, i in at[u]:
+            if seen[v]:
+                ans[i] = uf.find(v)
+
+    dfs(0, -1)
+    return ans
+```
+
 This needs the basic DSU, where `union(x, y)` hangs `x` under `y`. With union by rank or size, store the open ancestor separately per root. The DFS is recursive, so use an explicit stack for deep trees.
 
 ## Edge Cases
@@ -223,6 +335,20 @@ if (parent[w] !== -1) diff[parent[w]] -= d;
 
 // after all paths: children before parents, using a BFS or DFS order
 for (let i = n - 1; i > 0; i--) diff[parent[order[i]]] += diff[order[i]];
+```
+
+```python
+# nodes: +d on every node of the path u ~> v
+diff[u] += d
+diff[v] += d
+diff[w] -= d
+# the check matters: diff[-1] is the last node, not an error
+if parent[w] != -1:
+    diff[parent[w]] -= d
+
+# after all paths: children before parents, using a BFS or DFS order
+for x in order[:0:-1]:
+    diff[parent[x]] += diff[x]
 ```
 
 For edges, let each node stand for the edge to its parent, and cancel with just `diff[w] -= 2 * d`.

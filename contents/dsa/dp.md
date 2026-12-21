@@ -66,6 +66,8 @@ Two equivalent ways to traverse the state DAG:
 
 Pick top-down when the recurrence is natural to write recursively, bottom-up when you want tight loops or rolling-window space optimization. Correctness is identical; constant factors and code length differ.
 
+**Built-ins**: in Python, `@functools.cache` above a recursive function is the whole memo table, for any hashable arguments. Deep recursion still hits the default limit of 1000 frames, so raise it with `sys.setrecursionlimit` or go bottom-up.
+
 ```typescript
 // top-down
 const memo = new Map<string, number>();
@@ -90,6 +92,31 @@ for (const s of statesInTopoOrder()) {
   for (const [w, sNext] of transitions(s)) best = combine(best, w * V[sNext]);
   V[s] = best;
 }
+```
+
+```python
+from functools import cache
+
+# top-down
+@cache
+def solve(s):
+    if is_base(s):
+        return base_value(s)
+    best = identity
+    for w, nxt in transitions(s):
+        best = combine(best, w * solve(nxt))
+    return best
+
+# bottom-up
+V = {}
+for s in states_in_topo_order():
+    if is_base(s):
+        V[s] = base_value(s)
+        continue
+    best = identity
+    for w, nxt in transitions(s):
+        best = combine(best, w * V[nxt])
+    V[s] = best
 ```
 
 ## Pick / Leave
@@ -144,6 +171,15 @@ If $V(s)$ depends on at most a constant-depth window of prior states, store only
 let a = 1, b = 1;
 for (let i = 2; i <= n; i++) [a, b] = [b, a + b];
 return b;
+```
+
+```python
+# Fibonacci-shape: V(i) = V(i-1) + V(i-2)
+# a = V(i-1), b = V(i)
+a = b = 1
+for _ in range(n - 1):
+    a, b = b, a + b
+return b
 ```
 
 **2D row-rolling.** When `dp[i][*]` depends only on `dp[i-1][*]`, keep two rows — or **one** if you're careful about the read/write direction. The savings are $O(nm) \to O(m)$.

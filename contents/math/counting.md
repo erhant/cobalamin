@@ -18,6 +18,8 @@ $$
 
 For modular contexts ($p$ prime), precompute `fact[i]` and `invFact[i]` once and binomial coefficients become $O(1)$ each — see [Arithmetic § Modular Inverse](./arithmetic.md#modular-inverse). For small $n$, Pascal's recurrence $\binom{n}{k} = \binom{n-1}{k-1} + \binom{n-1}{k}$ avoids inverses entirely.
 
+**Built-ins**: Python has `math.comb(n, k)`, `math.perm(n, k)` and `math.factorial(n)`, all exact at any size.
+
 ## Factorial Number System (Lehmer Codes)
 
 The bijection between ranks and permutations is the **factorial base** (a.k.a. mixed radix). Any integer $r \in [0, n!)$ has a unique decomposition
@@ -49,6 +51,21 @@ function kthPermutation(n: number, k: number): number[] {
 }
 ```
 
+```python
+from math import factorial
+
+def kth_permutation(n, k):
+    remaining = list(range(1, n + 1))
+    out = []
+    # 1-indexed to 0-indexed rank
+    k -= 1
+    for i in range(n, 0, -1):
+        # each choice of the next element covers a block of (i - 1)! ranks
+        idx, k = divmod(k, factorial(i - 1))
+        out.append(remaining.pop(idx))
+    return out
+```
+
 This is the **rank → permutation** direction. The inverse (permutation → rank) walks the permutation left-to-right, counts how many smaller-and-unused elements remain, and reconstructs $r$ by Horner-style accumulation in the factorial base.
 
 > [!TIP]
@@ -73,6 +90,16 @@ function smallestRepunitDivisibleByK(k: number): number {
   }
   return -1;
 }
+```
+
+```python
+def smallest_repunit_divisible_by_k(k):
+    r = 0
+    for n in range(1, k + 1):
+        r = (r * 10 + 1) % k
+        if r == 0:
+            return n
+    return -1
 ```
 
 The loop runs at most $k$ times — that's the pigeonhole bound. No need to construct the repunits as big integers; only their residues matter.

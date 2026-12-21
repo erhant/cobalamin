@@ -25,6 +25,17 @@ function isPrime(n: number): boolean {
 }
 ```
 
+```python
+from math import isqrt
+
+def is_prime(n):
+    if n < 2:
+        return False
+    if n % 2 == 0:
+        return n == 2
+    return all(n % p for p in range(3, isqrt(n) + 1, 2))
+```
+
 $O(\sqrt{n})$ divisions.
 
 ### The 6k ± 1 optimization
@@ -42,6 +53,18 @@ function isPrime(n: number): boolean {
   }
   return true;
 }
+```
+
+```python
+from math import isqrt
+
+def is_prime(n):
+    if n < 4:
+        return n >= 2
+    if n % 2 == 0 or n % 3 == 0:
+        return False
+    # candidates: 5, 7, 11, 13, 17, 19, ... (6k +- 1)
+    return all(n % p and n % (p + 2) for p in range(5, isqrt(n) + 1, 6))
 ```
 
 Same big-O, ~3× faster in practice.
@@ -66,6 +89,20 @@ function sieve(N: number): boolean[] {
   }
   return isPrime;
 }
+```
+
+```python
+from math import isqrt
+
+def sieve(N):
+    # one byte per flag
+    is_prime = bytearray([1]) * (N + 1)
+    is_prime[:2] = bytes(min(2, N + 1))
+    for p in range(2, isqrt(N) + 1):
+        if is_prime[p]:
+            # slice assignment marks the multiples without a Python loop; bytes(k) is k zeros
+            is_prime[p * p :: p] = bytes(len(range(p * p, N + 1, p)))
+    return is_prime
 ```
 
 Two subtleties:
@@ -111,6 +148,26 @@ function factor(n: number, spf: number[]): number[] {
 }
 ```
 
+```python
+def spf_sieve(N):
+    spf = [0] * (N + 1)
+    for p in range(2, N + 1):
+        if spf[p] == 0:
+            # p is prime
+            for k in range(p, N + 1, p):
+                if spf[k] == 0:
+                    spf[k] = p
+    return spf
+
+# factor any n <= N in O(log n)
+def factor(n, spf):
+    factors = []
+    while n > 1:
+        factors.append(spf[n])
+        n //= spf[n]
+    return factors
+```
+
 Same $O(N \log \log N)$ build cost as the boolean sieve. The same template — store something more informative than a bit per slot — gives sieves for the Möbius function $\mu(n)$, the divisor count $\tau(n)$ and divisor sum $\sigma(n)$ (see [Divisors](./divisors.md)), and any multiplicative function with a clean formula on prime powers (totient is the worked example below).
 
 ### Variant: linear sieve
@@ -136,6 +193,22 @@ function linearSieve(N: number): { spf: number[]; primes: number[] } {
   }
   return { spf, primes };
 }
+```
+
+```python
+def linear_sieve(N):
+    spf = [0] * (N + 1)
+    primes = []
+    for i in range(2, N + 1):
+        if spf[i] == 0:
+            spf[i] = i
+            primes.append(i)
+        # p <= spf[i] keeps p the smallest prime factor of p * i
+        for p in primes:
+            if p > spf[i] or p * i > N:
+                break
+            spf[p * i] = p
+    return spf, primes
 ```
 
 The break on `p > spf[i]` is what makes it linear: once $p$ exceeds $\operatorname{spf}(i)$, the composite $p \cdot i$ would be reached more "naturally" by a different pair (smaller prime, larger $i'$), so we skip it here to avoid double-marking.
@@ -165,6 +238,23 @@ function segmentedSieve(L: number, R: number): boolean[] {
 }
 ```
 
+```python
+from math import isqrt
+
+def segmented_sieve(L, R):
+    is_prime = bytearray([1]) * (R - L + 1)
+    # classical sieve, from above
+    for p, prime in enumerate(sieve(isqrt(R))):
+        if prime:
+            # first multiple of p that is >= max(L, p^2); -(-a // b) rounds up
+            start = max(p * p, -(-L // p) * p)
+            is_prime[start - L :: p] = bytes(len(range(start, R + 1, p)))
+    # 0 and 1 are not prime; handle them if they fall in the window
+    for i in range(L, min(R, 1) + 1):
+        is_prime[i - L] = 0
+    return is_prime
+```
+
 Memory drops from $O(R)$ to $O(\sqrt{R} + (R - L))$. Time is the same $O((R - L) \log \log R + \sqrt{R} \log \log \sqrt{R})$. Real-world prime-counting tools (`primecount`, large-bound Sieve-of-Atkin implementations) work this way under the hood, paged across many windows so that the working set stays in cache.
 
 ### Memory note
@@ -178,6 +268,17 @@ const get = (i: number) => (bits[i >> 3] >> (i & 7)) & 1;
 const set = (i: number) => {
   bits[i >> 3] |= 1 << (i & 7);
 };
+```
+
+```python
+# a list costs 8 bytes per slot, a bytearray 1, and packed bits 1/8
+bits = bytearray(N // 8 + 1)
+
+def get(i):
+    return bits[i >> 3] >> (i & 7) & 1
+
+def set_bit(i):
+    bits[i >> 3] |= 1 << (i & 7)
 ```
 
 ## Bertrand's Postulate
@@ -251,6 +352,23 @@ function totient(n: number): number {
 }
 ```
 
+```python
+def totient(n):
+    result = n
+    p = 2
+    while p * p <= n:
+        if n % p == 0:
+            while n % p == 0:
+                n //= p
+            # result *= (1 - 1/p)
+            result -= result // p
+        p += 1
+    # leftover prime factor
+    if n > 1:
+        result -= result // n
+    return result
+```
+
 $O(\sqrt{n})$ — dominated by trial-dividing to find the prime factors.
 
 ### Computing all values up to $N$
@@ -270,6 +388,17 @@ function totientSieve(N: number): number[] {
   }
   return phi;
 }
+```
+
+```python
+def totient_sieve(N):
+    phi = list(range(N + 1))
+    for p in range(2, N + 1):
+        if phi[p] == p:
+            # p is prime (untouched so far)
+            for k in range(p, N + 1, p):
+                phi[k] -= phi[k] // p
+    return phi
 ```
 
 $O(N \log \log N)$, same cost as the prime sieve.

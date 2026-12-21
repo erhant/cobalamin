@@ -40,6 +40,26 @@ function kthAncestor(v: number, k: number): number {
 }
 ```
 
+```python
+# enough rows that the bits of any depth < n fit
+LOG = n.bit_length()
+# parent[root] = -1
+up = [parent]
+for _ in range(1, LOG):
+    prev = up[-1]
+    # check for -1 explicitly: prev[-1] would silently read the last node
+    up.append([-1 if mid == -1 else prev[mid] for mid in prev])
+
+def kth_ancestor(v, k):
+    # the tree has n nodes, so a longer jump always leaves it
+    if k >= n:
+        return -1
+    for j in range(LOG):
+        if v != -1 and k >> j & 1:
+            v = up[j][v]
+    return v
+```
+
 The query walks the set bits of $k$ — e.g. $k = 13 = 1101_2$ becomes jumps of $1$, $4$, and $8$. Bit order doesn't matter for plain ancestor queries; jumps commute.
 
 > [!TIP]
@@ -73,6 +93,24 @@ function lca(u: number, v: number): number {
 }
 ```
 
+```python
+def lca(u, v):
+    if depth[u] < depth[v]:
+        u, v = v, u
+    # equalize depths
+    u = kth_ancestor(u, depth[u] - depth[v])
+
+    if u == v:
+        return u
+
+    for row in reversed(up):
+        if row[u] != row[v]:
+            # jump kept them apart, so still below the LCA: take it
+            u, v = row[u], row[v]
+    # u and v are now children of the LCA
+    return up[0][u]
+```
+
 Step 3 must go **high bit to low bit**: it's a greedy "find the largest jump that stays strictly below the LCA", the same descend-from-the-top pattern as binary search on bits. Skipping a jump because `up[j][u] === up[j][v]` doesn't mean that common node is the LCA — it may be far above it; the loop refines that bound downward.
 
 With LCA you get **path queries** for free (more in [Lowest Common Ancestor](./lca.md#uses)):
@@ -102,6 +140,18 @@ for (let j = 0; j < LOG; j++) {
 }
 ```
 
+```python
+# build, alongside up
+agg[j][v] = combine(agg[j - 1][v], agg[j - 1][up[j - 1][v]])
+
+# query: aggregate over the k edges above v
+acc = IDENTITY
+for j in range(LOG):
+    if k >> j & 1:
+        acc = combine(acc, agg[j][v])
+        v = up[j][v]
+```
+
 Combined with LCA, this answers "min/max/sum edge weight on the path $u \rightsquigarrow v$" in $O(\log n)$ per query — split the path at the LCA and aggregate both halves. The operation must be associative; it does **not** need to be invertible (unlike prefix sums), which is why min/max work.
 
 ## Functional Graphs (k-th successor)
@@ -112,6 +162,12 @@ Nothing above requires a tree — only that each node has exactly one outgoing p
 // k up to 2^64 — bigint bits
 const LOG = 64;
 // up[0] = next; same doubling build, no -1 cases since every node has a successor
+```
+
+```python
+# k up to 2^64; Python ints need nothing special
+LOG = 64
+# up[0] = nxt; same doubling build, no -1 cases since every node has a successor
 ```
 
 > [!TIP]

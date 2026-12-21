@@ -81,12 +81,37 @@ const out: string[] = [];
 process.stdout.write(out.join("\n") + "\n");
 ```
 
+```python
+import sys
+from itertools import islice
+
+# all tokens at once; split() treats any run of whitespace as one separator
+data = iter(sys.stdin.read().split())
+out = []
+
+def next_int():
+    return int(next(data))
+
+def ints(n):
+    return list(map(int, islice(data, n)))
+
+# ... solve, pushing answers into out ...
+
+print("\n".join(out))
+```
+
 Token methods scan characters instead of splitting on newlines, so `\r\n` line endings, trailing spaces and blank lines need no special handling. `nextLine` is the exception: it returns the rest of the *current* line, so right after `nextInt()` it returns the empty remainder of that line. Call it once to drop the remainder, then again for the line you want. Passing a string to the constructor makes the reader easy to test without stdin.
 
 For small inputs a one-liner is fine:
 
 ```typescript
 const tokens = readFileSync(0, "utf8").split(/\s+/).filter(Boolean);
+```
+
+```python
+import sys
+
+tokens = sys.stdin.read().split()
 ```
 
 On around $10^6$ numbers, though, it allocates a million strings before you've started solving.
@@ -103,12 +128,26 @@ for (let tc = 0; tc < t; tc++) {
 }
 ```
 
+```python
+# t test cases, each "n" then n numbers
+for _ in range(next_int()):
+    n = next_int()
+    a = ints(n)
+    out.append(str(sum(a)))
+```
+
 ```typescript
 // n x m grid of characters, one row per line, no spaces inside a row
 const n = r.nextInt();
 const m = r.nextInt();
 const grid = Array.from({ length: n }, () => r.next());
 // grid[i][j] is a char; grid[i].charCodeAt(j) avoids creating one-char strings
+```
+
+```python
+# n x m grid of characters, one row per line, no spaces inside a row
+n, m = next_int(), next_int()
+grid = [next(data) for _ in range(n)]
 ```
 
 ```typescript
@@ -124,9 +163,25 @@ for (let i = 0; i < m; i++) {
 }
 ```
 
+```python
+# n nodes, m undirected edges, 1-indexed in the input
+n, m = next_int(), next_int()
+adj = [[] for _ in range(n)]
+for _ in range(m):
+    u, v = next_int() - 1, next_int() - 1
+    adj[u].append(v)
+    adj[v].append(u)
+```
+
 ```typescript
 // unknown count: read until the input runs out
 while (!r.eof()) out.push(String(r.nextInt() * 2));
+```
+
+```python
+# unknown count: loop over whatever tokens are left
+for x in data:
+    out.append(str(int(x) * 2))
 ```
 
 See [Graph Representations](./graph-representations.md) for flat CSR arrays when $m$ reaches $10^6$. When a line's spaces matter (a sentence, or a row you want whole), use `nextLine()`.
@@ -140,6 +195,13 @@ Build the answer in an array and write it once. Calling `console.log` per line i
 out.push(a.join(" "));
 // booleans in the usual judge format
 out.push(ok ? "YES" : "NO");
+```
+
+```python
+# one test case's array on a single line
+out.append(" ".join(map(str, a)))
+# booleans in the usual judge format
+out.append("YES" if ok else "NO")
 ```
 
 ## Gotchas
@@ -169,6 +231,14 @@ async function main() {
   rl.close();
 }
 main();
+```
+
+```python
+n = int(input())
+# ask and flush, then wait for the judge's reply before asking again
+print(f"? 1 {n}", flush=True)
+reply = int(input())
+print(f"! {reply}", flush=True)
 ```
 
 Each `console.log` goes out immediately, which is the "flush after every query" that interactive problems require. Don't buffer output here.

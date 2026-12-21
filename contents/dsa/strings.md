@@ -22,6 +22,11 @@ function isRotation(a: string, b: string): boolean {
 }
 ```
 
+```python
+def is_rotation(a, b):
+    return len(a) == len(b) and b in a + a
+```
+
 $O(n)$ with a linear substring search (KMP, Z-function, etc.), $O(n^2)$ worst case with naive `.includes`.
 
 ## Repeated Substring Pattern
@@ -32,6 +37,11 @@ $O(n)$ with a linear substring search (KMP, Z-function, etc.), $O(n^2)$ worst ca
 function repeatedSubstringPattern(s: string): boolean {
   return (s + s).slice(1, -1).includes(s);
 }
+```
+
+```python
+def repeated_substring_pattern(s):
+    return s in (s + s)[1:-1]
 ```
 
 **Why it works.** `s` always occurs in `s + s` at offsets `0` and `n`. Slicing off the first and last character destroys exactly those two occurrences and no others, so the test is really "does `s` occur at some **interior** offset $p \in [1, n)$?"
@@ -45,6 +55,10 @@ for (let d = 1; 2 * d <= n; d++) {
   if (n % d === 0 && s.slice(0, d).repeat(n / d) === s) return true;
 }
 return false;
+```
+
+```python
+return any(n % d == 0 and s[:d] * (n // d) == s for d in range(1, n // 2 + 1))
 ```
 
 $O(n \cdot \tau(n))$ where $\tau(n)$ is the number of divisors.
@@ -85,6 +99,23 @@ function longestPalindrome(s: string): string {
 }
 ```
 
+```python
+def longest_palindrome(s):
+    def expand(l, r):
+        # the lower bound matters: s[-1] is the last character, not an error
+        while l >= 0 and r < len(s) and s[l] == s[r]:
+            l -= 1
+            r += 1
+        # the loop overshot by one on each side
+        return s[l + 1:r]
+
+    best = ""
+    for i in range(len(s)):
+        # odd, then even
+        best = max(best, expand(i, i), expand(i, i + 1), key=len)
+    return best
+```
+
 $O(n^2)$ time, $O(1)$ space. Simple, fast in practice.
 
 ### Manacher's Algorithm
@@ -116,6 +147,27 @@ function manacher(s: string): number[] {
 }
 ```
 
+```python
+def manacher(s):
+    # ^ and $ are distinct sentinels, so the expansion loop stops without bounds checks
+    t = "^#" + "#".join(s) + "#$"
+    p = [0] * len(t)
+    center = right = 0
+
+    for i in range(1, len(t) - 1):
+        # inside the window, i's palindrome reflects its mirror's, capped at the window edge
+        if i < right:
+            p[i] = min(right - i, p[2 * center - i])
+
+        while t[i + p[i] + 1] == t[i - p[i] - 1]:
+            p[i] += 1
+
+        if i + p[i] > right:
+            center, right = i, i + p[i]
+    # p[i] = length of the longest palindrome in s centered at t[i]
+    return p
+```
+
 The trick: inside the current `(center, right)` window, the mirror position $2 \cdot \text{center} - i$ already has its answer, and reflection gives a free lower bound for `p[i]`. Then we only extend past what we know. The `right` pointer only moves forward — that's what makes it linear.
 
 > [!TIP]
@@ -124,6 +176,8 @@ The trick: inside the current `(center, right)` window, the mirror position $2 \
 ## Pattern Matching
 
 Given pattern `p` (length `m`) and text `t` (length `n`), find occurrences of `p` in `t`.
+
+**Built-ins**: for a single search, `t.indexOf(p)` (JS) or `t.find(p)` (Python) is what you want in practice. The algorithms below matter when you need a guaranteed $O(n + m)$, or the failure and Z arrays themselves.
 
 ### KMP (Failure Function)
 
@@ -163,6 +217,37 @@ function kmp(t: string, p: string): number[] {
 }
 ```
 
+```python
+def build_lps(p):
+    lps = [0] * len(p)
+    # k: length of the longest proper prefix of p[:i] that is also its suffix
+    k = 0
+    for i in range(1, len(p)):
+        # mismatch: fall back to the next shorter prefix-suffix and retry
+        while k > 0 and p[i] != p[k]:
+            k = lps[k - 1]
+        if p[i] == p[k]:
+            k += 1
+        lps[i] = k
+    return lps
+
+def kmp(t, p):
+    lps = build_lps(p)
+    out = []
+    # j: how many characters of p currently match the text ending at i
+    j = 0
+    for i, c in enumerate(t):
+        while j > 0 and c != p[j]:
+            j = lps[j - 1]
+        if c == p[j]:
+            j += 1
+        if j == len(p):
+            out.append(i - j + 1)
+            # keep the matched suffix, so overlapping occurrences are found
+            j = lps[j - 1]
+    return out
+```
+
 $O(n + m)$. The `i` pointer in the text never goes backward — that's the core efficiency.
 
 **Bonus**: for a string of length $n$, $n - \text{lps}[n-1]$ is its shortest period. If that period divides $n$, the string is its prefix of that length repeated; otherwise it has no full periodic structure. This gives another route to "repeated substring pattern": `s` is $t^k$ iff `n % (n - lps[n-1]) === 0` and `lps[n-1] > 0`.
@@ -189,6 +274,23 @@ function zFunction(s: string): number[] {
   }
   return z;
 }
+```
+
+```python
+def z_function(s):
+    n = len(s)
+    z = [0] * n
+    # [l, r): the rightmost window seen so far that matches a prefix of s
+    l = r = 0
+    for i in range(1, n):
+        # s[i:r] equals s[i-l:r-l], so z[i - l] is a free lower bound
+        if i < r:
+            z[i] = min(r - i, z[i - l])
+        while i + z[i] < n and s[z[i]] == s[i + z[i]]:
+            z[i] += 1
+        if i + z[i] > r:
+            l, r = i, i + z[i]
+    return z
 ```
 
 To find `p` in `t`: compute `z` of `p + "#" + t` and look for positions where `z[i] === p.length`. The separator `#` (any character in neither string) caps every `z[i]` at `p.length`.

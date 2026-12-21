@@ -147,6 +147,19 @@ function firstCollision(B: number): number {
 // Averaging over many trials lands near 1.25 * sqrt(B).
 ```
 
+```python
+from random import randrange
+
+# First sample index at which a collision appears in a universe of size B.
+def first_collision(B):
+    seen = set()
+    while (x := randrange(B)) not in seen:
+        seen.add(x)
+    return len(seen) + 1
+
+# Averaging over many trials lands near 1.25 * sqrt(B).
+```
+
 **Why crypto cares.** A hash with $k$-bit output has $B = 2^k$ possible digests, so finding _any_ collision takes $\approx 2^{k/2}$ hashes — not $2^k$. To get 128-bit collision security you need a 256-bit hash. The same square-root law governs:
 
 - generic discrete-log attacks (Pollard's rho — see [Discrete Log & Diffie-Hellman](../cryptography/discrete-log.md)),

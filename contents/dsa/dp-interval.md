@@ -36,6 +36,21 @@ function maxCoins(nums: number[]): number {
 }
 ```
 
+```python
+def max_coins(nums):
+    a = [1, *nums, 1]
+    n = len(a)
+    dp = [[0] * n for _ in range(n)]
+    # length = j - i; need at least one balloon strictly inside
+    for length in range(2, n):
+        for i in range(n - length):
+            j = i + length
+            dp[i][j] = max(
+                dp[i][k] + dp[k][j] + a[i] * a[k] * a[j] for k in range(i + 1, j)
+            )
+    return dp[0][n - 1]
+```
+
 **Why "last burst" works.** If you fix the **first** burst, the two halves still see each other through the gap. Fixing the **last** burst makes both halves independently-burstable subproblems — the trick reorders the operation sequence so the recurrence is clean. $O(n^3)$.
 
 ## Palindrome Partitioning II
@@ -60,6 +75,23 @@ function minCut(s: string): number {
       if (pal[j][i - 1]) cuts[i] = Math.min(cuts[i], cuts[j] + 1);
   return cuts[n];
 }
+```
+
+```python
+def min_cut(s):
+    n = len(s)
+    pal = [[False] * n for _ in range(n)]
+    # i descending so pal[i + 1] is filled before row i reads it
+    for i in reversed(range(n)):
+        for j in range(i, n):
+            pal[i][j] = s[i] == s[j] and (j - i < 2 or pal[i + 1][j - 1])
+
+    # empty prefix needs -1 cuts (cancels the +1 below)
+    cuts = [-1]
+    for i in range(1, n + 1):
+        # last piece s[j:i] is a palindrome: one cut after the best split of s[:j]
+        cuts.append(1 + min(cuts[j] for j in range(i) if pal[j][i - 1]))
+    return cuts[n]
 ```
 
 ## Matrix Chain Multiplication

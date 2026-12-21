@@ -64,7 +64,7 @@ Networks retry. A client that times out cannot tell "request lost" from "respons
 
 The race: two copies of the same request arrive concurrently, both see "key absent", both execute. Claim the key atomically _before_ doing the work.
 
-```ts
+```typescript
 type Entry = { status: "pending" } | { status: "done"; result: string };
 const store = new Map<string, Entry>();
 
@@ -87,6 +87,29 @@ async function handle(key: string, work: () => Promise<string>): Promise<string>
     throw err;
   }
 }
+```
+
+```python
+PENDING = object()
+store = {}
+
+async def handle(key, work):
+    if key in store:
+        # a concurrent duplicate is mid-flight: reject, the client retries later
+        if store[key] is PENDING:
+            raise RuntimeError("409 in progress")
+        return store[key]
+
+    # claim atomically (no await since the check); in a DB this is
+    # INSERT ... ON CONFLICT DO NOTHING and checking the affected row count
+    store[key] = PENDING
+    try:
+        store[key] = await work()
+        return store[key]
+    except BaseException:
+        # release the claim so a retry can run the work again; cancellation counts too
+        del store[key]
+        raise
 ```
 
 Pitfalls: store the key in the **same transaction** as the side effect, or a crash between "work done" and "result saved" re-executes it; expire keys (24h is typical); reject a reused key whose request body differs.
@@ -120,7 +143,7 @@ Wall clocks lie for ordering: NTP drift and corrections can jump time backwards,
 
 **Lamport clock**: a counter per node. If $a \to b$ ($a$ happened-before $b$) then $L(a) < L(b)$. The converse does not hold: $L(a) < L(b)$ does not imply causality (for that, use vector clocks).
 
-```ts
+```typescript
 class Lamport {
   t = 0;
   // local event or send: stamp the event / message with the result
@@ -133,6 +156,22 @@ class Lamport {
     return this.t;
   }
 }
+```
+
+```python
+class Lamport:
+    def __init__(self):
+        self.t = 0
+
+    # local event or send: stamp the event / message with the result
+    def tick(self):
+        self.t += 1
+        return self.t
+
+    # receive: jump past the sender's stamp
+    def recv(self, remote):
+        self.t = max(self.t, remote) + 1
+        return self.t
 ```
 
 Break ties with node id to get a total order `(t, nodeId)`.

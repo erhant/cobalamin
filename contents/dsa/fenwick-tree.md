@@ -74,6 +74,30 @@ class FenwickTree {
 }
 ```
 
+```python
+class FenwickTree:
+    def __init__(self, n):
+        self.tree = [0] * (n + 1)
+
+    # i += lowbit(i): the next index whose range also covers i
+    def update(self, i, delta):
+        while i < len(self.tree):
+            self.tree[i] += delta
+            i += i & -i
+
+    def prefix(self, i):
+        total = 0
+        # i -= lowbit(i): jump to the range ending just before tree[i]'s
+        while i > 0:
+            total += self.tree[i]
+            i -= i & -i
+        return total
+
+    # sum of original array indices [l..r], 1-indexed
+    def query(self, l, r):
+        return self.prefix(r) - self.prefix(l - 1)
+```
+
 **Conventions.** The tree is **1-indexed**. Index `0` is unused so that `i & -i` never returns `0` (which would loop forever). If your array is 0-indexed, add `1` at the API boundary.
 
 ### Building from an existing array
@@ -92,6 +116,16 @@ constructor(arr: number[]) {
 }
 ```
 
+```python
+def __init__(self, arr):
+    self.tree = [0, *arr]
+    # ascending, so tree[i] already holds all its children when it is pushed up
+    for i in range(1, len(self.tree)):
+        parent = i + (i & -i)
+        if parent < len(self.tree):
+            self.tree[parent] += self.tree[i]
+```
+
 Each slot pushes once into its parent — total $O(n)$ work.
 
 ## Range Update + Point Query
@@ -101,6 +135,11 @@ Layer a difference array on top of the Fenwick tree. To add $v$ to $[l, r]$:
 ```typescript
 bit.update(l, v);
 bit.update(r + 1, -v);
+```
+
+```python
+bit.update(l, v)
+bit.update(r + 1, -v)
 ```
 
 Then `bit.prefix(i)` returns the **current value of `a[i]`** — the running sum of the difference array up to `i`. This is the BIT-backed version of the [Difference Array trick](./prefix-diff.md#difference-array), upgraded so updates and queries can interleave.
@@ -139,6 +178,25 @@ class RangeBIT {
     return this.prefix(r) - this.prefix(l - 1);
   }
 }
+```
+
+```python
+class RangeBIT:
+    def __init__(self, n):
+        self.b1 = FenwickTree(n)
+        self.b2 = FenwickTree(n)
+
+    def range_add(self, l, r, v):
+        self.b1.update(l, v)
+        self.b1.update(r + 1, -v)
+        self.b2.update(l, v * (l - 1))
+        self.b2.update(r + 1, -v * r)
+
+    def prefix(self, i):
+        return self.b1.prefix(i) * i - self.b2.prefix(i)
+
+    def query(self, l, r):
+        return self.prefix(r) - self.prefix(l - 1)
 ```
 
 This handles range-add + range-sum in $O(\log n)$ per operation with far less code than a lazy segment tree and ~2× tighter constants. The catch is it only works for **invertible** operations — there's no two-BIT trick for range-min.

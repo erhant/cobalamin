@@ -48,6 +48,21 @@ function bfs(start: number, adj: number[][]): number[] {
 }
 ```
 
+```python
+def bfs(start, adj):
+    # -1 = unvisited, so dist doubles as the visited set
+    dist = [-1] * len(adj)
+    dist[start] = 0
+    queue = [start]
+    # the loop also reaches items appended along the way, so no popleft is needed
+    for u in queue:
+        for v in adj[u]:
+            if dist[v] == -1:
+                dist[v] = dist[u] + 1
+                queue.append(v)
+    return dist
+```
+
 $O(V + E)$. Using a `head` index instead of `Array.shift()` avoids the $O(n)$ reshuffle JS does on every shift.
 
 **Multi-source BFS.** Seed the queue with every source at distance $0$, then run the same loop. Produces "distance to nearest source" for every cell in one sweep — the standard trick for "rotting oranges", "walls and gates", "distance from each zero to the nearest one", etc.
@@ -68,6 +83,16 @@ function dfs(u: number): void {
   visited[u] = true;
   for (const v of adj[u]) if (!visited[v]) dfs(v);
 }
+```
+
+```python
+visited = [False] * n
+
+def dfs(u):
+    visited[u] = True
+    for v in adj[u]:
+        if not visited[v]:
+            dfs(v)
 ```
 
 $O(V + E)$. The same skeleton powers connectivity, component sizes, topological post-order, Tarjan's SCC / bridges / articulation points, and most tree-on-a-graph DP.
@@ -91,6 +116,21 @@ function hasCycle(u: number): boolean {
   color[u] = BLACK;
   return false;
 }
+```
+
+```python
+WHITE, GRAY, BLACK = range(3)
+color = [WHITE] * n
+
+def has_cycle(u):
+    color[u] = GRAY
+    for v in adj[u]:
+        if color[v] == GRAY:
+            return True
+        if color[v] == WHITE and has_cycle(v):
+            return True
+    color[u] = BLACK
+    return False
 ```
 
 Run from every white vertex to cover disconnected components.
@@ -125,7 +165,25 @@ for (let head = 0; head < queue.length; head++) {
 // order.length < n ⇒ graph has a cycle
 ```
 
+```python
+indeg = [0] * n
+for nbrs in adj:
+    for v in nbrs:
+        indeg[v] += 1
+
+# doubles as the queue: the loop also reaches vertices appended along the way
+order = [u for u in range(n) if indeg[u] == 0]
+for u in order:
+    for v in adj[u]:
+        indeg[v] -= 1
+        if indeg[v] == 0:
+            order.append(v)
+# len(order) < n: the graph has a cycle
+```
+
 Bonus: detects cycles for free (short output means some vertex's indegree never hit zero).
+
+**Built-ins**: Python's `graphlib.TopologicalSorter` does this and raises `CycleError` on a cycle. It takes **predecessors** per vertex, the reverse of `adj` here.
 
 ### DFS Post-Order
 
@@ -140,6 +198,22 @@ function visit(u: number) {
 }
 for (let u = 0; u < n; u++) if (!visited[u]) visit(u);
 order.reverse();
+```
+
+```python
+order = []
+
+def visit(u):
+    visited[u] = True
+    for v in adj[u]:
+        if not visited[v]:
+            visit(v)
+    order.append(u)
+
+for u in range(n):
+    if not visited[u]:
+        visit(u)
+order.reverse()
 ```
 
 For cycle detection in this form, use the three-color variant above instead of the boolean `visited`.
@@ -179,6 +253,24 @@ function eulerPath(adj: number[][], start: number): number[] {
   }
   return path.reverse();
 }
+```
+
+```python
+# adj: directed adjacency list; returns vertices in path order
+def euler_path(adj, start):
+    # an iterator remembers the next unused edge, so each edge is walked once
+    edges = [iter(nbrs) for nbrs in adj]
+    stack = [start]
+    path = []
+    while stack:
+        v = next(edges[stack[-1]], None)
+        if v is not None:
+            # walk the next unused edge
+            stack.append(v)
+        else:
+            # the top is exhausted: it is final at this position
+            path.append(stack.pop())
+    return path[::-1]
 ```
 
 This runs in $O(V + E)$. Pick the start from the table: the vertex with $\text{out} - \text{in} = 1$ if there is one, otherwise any vertex with an edge. If `path.length !== E + 1`, the edges weren't connected and no Eulerian path exists.

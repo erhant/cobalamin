@@ -33,7 +33,7 @@ In-process caches are the fastest (no network hop, see [numbers](./numbers.md)) 
 
 Cache-aside is the default: the cache is optional, a cache outage degrades to DB load instead of errors, and only data that is actually read gets cached.
 
-```ts
+```typescript
 interface Cache {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string, ttlSec: number): Promise<void>;
@@ -57,6 +57,27 @@ async function updateUser(user: User): Promise<void> {
   // delete, do not set: the next read reloads from the source of truth
   await cache.del(`user:${user.id}`);
 }
+```
+
+```python
+import json
+import random
+
+async def get_user(user_id):
+    key = f"user:{user_id}"
+    hit = await cache.get(key)
+    if hit is not None:
+        return json.loads(hit)
+
+    user = await db.find_user(user_id)
+    # jitter so keys filled together do not expire together
+    await cache.set(key, json.dumps(user), ttl=300 + random.randrange(60))
+    return user
+
+async def update_user(user):
+    await db.save_user(user)
+    # delete, do not set: the next read reloads from the source of truth
+    await cache.delete(f"user:{user['id']}")
 ```
 
 ## Eviction
@@ -113,7 +134,7 @@ A hot key expires; thousands of requests miss at once and all hit the DB with th
 - **Jittered TTLs**: add randomness so keys filled together (deploy, warm-up) do not expire together.
 - **Serve stale while revalidating**: keep the old value past its soft TTL and refresh in the background (HTTP `stale-while-revalidate`).
 
-```ts
+```typescript
 const inflight = new Map<string, Promise<unknown>>();
 
 function singleFlight<T>(key: string, load: () => Promise<T>): Promise<T> {
@@ -125,6 +146,21 @@ function singleFlight<T>(key: string, load: () => Promise<T>): Promise<T> {
   inflight.set(key, p);
   return p;
 }
+```
+
+```python
+import asyncio
+
+inflight = {}
+
+async def single_flight(key, load):
+    task = inflight.get(key)
+    if task is None:
+        task = inflight[key] = asyncio.create_task(load())
+        # clear on settle so a failure is not cached forever
+        task.add_done_callback(lambda _: inflight.pop(key))
+    # shield: one caller giving up must not cancel the load for the others
+    return await asyncio.shield(task)
 ```
 
 ### Hot keys

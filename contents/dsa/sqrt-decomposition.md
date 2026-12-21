@@ -51,6 +51,32 @@ class SqrtArray {
 }
 ```
 
+```python
+from math import isqrt
+
+class SqrtArray:
+    def __init__(self, a):
+        self.a = a
+        self.b = isqrt(len(a)) + 1
+        self.block_sum = [sum(a[i:i + self.b]) for i in range(0, len(a), self.b)]
+
+    def update(self, i, val):
+        self.block_sum[i // self.b] += val - self.a[i]
+        self.a[i] = val
+
+    def query(self, l, r):
+        total = 0
+        while l <= r:
+            # l starts a whole block that fits: take the cached aggregate and skip it
+            if l % self.b == 0 and l + self.b - 1 <= r:
+                total += self.block_sum[l // self.b]
+                l += self.b
+            else:
+                total += self.a[l]
+                l += 1
+        return total
+```
+
 $O(n)$ build, $O(1)$ update, $O(\sqrt n)$ query. At most two partial blocks exist (one at each end), and at most $\sqrt n$ whole blocks between them — that's the entire complexity argument.
 
 For sum this loses to a [Fenwick tree](./fenwick-tree.md) on every axis. It earns its place when `blockSum` becomes something richer: a per-block **frequency map** answers "count of $v$ in $[l, r]$", a per-block **sorted copy** answers "how many elements $\le x$ in $[l, r]$" in $O(\sqrt n \log n)$, and a per-block candidate list answers range-mode queries. None of those merge cheaply enough for a segment tree node.
@@ -79,6 +105,29 @@ for (const q of queries) {
   while (curL < q.l) remove(curL++);
   q.ans = cur;
 }
+```
+
+```python
+b = isqrt(n) + 1
+queries.sort(key=lambda q: (q.l // b, q.r))
+
+# add(i) / remove(i) fold index i into the running answer `cur`
+cur_l, cur_r = 0, -1
+for q in queries:
+    # grow both ends first, then shrink, never the other way round
+    while cur_r < q.r:
+        cur_r += 1
+        add(cur_r)
+    while cur_l > q.l:
+        cur_l -= 1
+        add(cur_l)
+    while cur_r > q.r:
+        remove(cur_r)
+        cur_r -= 1
+    while cur_l < q.l:
+        remove(cur_l)
+        cur_l += 1
+    q.ans = cur
 ```
 
 Why it's $O((n + q)\sqrt n)$: within one block of `l`, `r` only moves forward — $O(n)$ per block over $\sqrt n$ blocks. And `l` never travels more than $b$ per query — $O(q\sqrt n)$ total. The catch is the **order of the four while loops**: grow before you shrink, or the window can transiently invert (`curL > curR + 1`) and `remove` will be called on elements that were never added.
@@ -122,6 +171,36 @@ for (let k = 1; k < T; k++) {
 }
 ```
 
+```python
+T = isqrt(n)
+buckets = [[] for _ in range(T)]
+
+for l, r, k, v in queries:
+    if k < T:
+        # batch for later: too many steps to walk now
+        buckets[k].append((l, r, v))
+    else:
+        # at most about sqrt(n) steps, just walk it
+        for i in range(l, r + 1, k):
+            nums[i] = nums[i] * v % M
+
+for k in range(1, T):
+    if not buckets[k]:
+        continue
+    # one multiplicative difference array per stride, shared by every query in the bucket
+    diffs = [1] * n
+    for l, r, v in buckets[k]:
+        diffs[l] = diffs[l] * v % M
+        # first index past r in l's residue class
+        cancel = l + ((r - l) // k + 1) * k
+        if cancel < n:
+            diffs[cancel] = diffs[cancel] * pow(v, -1, M) % M
+    # propagating with stride k handles every residue class in one pass
+    for i in range(k, n):
+        diffs[i] = diffs[i] * diffs[i - k] % M
+    nums = [x * d % M for x, d in zip(nums, diffs)]
+```
+
 $O((n + q)\sqrt n)$ instead of $O(qn)$. The cancellation sits one **stride** past the last affected index, not at $r + 1$ — see [Prefix Sums § Difference Array](./prefix-diff.md#difference-array) for the additive original this generalizes.
 
 ## Performance: Avoid BigInt in JS
@@ -135,6 +214,11 @@ function mulmod(a: number, b: number): number {
   // a * b = aHi * b * 2^16 + aLo * b; reducing aHi * b first keeps every term under 2^53
   return (((aHi * b) % M) * 65536 + aLo * b) % M;
 }
+```
+
+```python
+# ints are arbitrary precision, so no splitting is needed
+a * b % M
 ```
 
 If you genuinely need `BigInt`, prefer `BigInt64Array` over `Array<bigint>` — contiguous memory, far faster in bulk.

@@ -95,10 +95,64 @@ class MinHeap<T> {
 }
 ```
 
+```python
+class MinHeap:
+    def __init__(self):
+        self.a = []
+
+    def __len__(self):
+        return len(self.a)
+
+    def peek(self):
+        return self.a[0]
+
+    def push(self, v):
+        self.a.append(v)
+        self._sift_up(len(self.a) - 1)
+
+    def pop(self):
+        # move the last leaf into the root's slot, then restore order
+        a = self.a
+        a[0], a[-1] = a[-1], a[0]
+        top = a.pop()
+        self._sift_down(0)
+        return top
+
+    def _sift_up(self, i):
+        a = self.a
+        while i > 0 and a[i] < a[p := (i - 1) // 2]:
+            a[i], a[p] = a[p], a[i]
+            i = p
+
+    def _sift_down(self, i):
+        a = self.a
+        while True:
+            # swap with the smaller child; stop once neither child beats us
+            best = i
+            for child in (2 * i + 1, 2 * i + 2):
+                if child < len(a) and a[child] < a[best]:
+                    best = child
+            if best == i:
+                return
+            a[i], a[best] = a[best], a[i]
+            i = best
+```
+
 A **max-heap** is the same structure with the comparator flipped:
 
 ```typescript
 const maxHeap = new MinHeap<number>((a, b) => a > b);
+```
+
+```python
+from heapq import heappush, heappop
+
+# heapq is a min-heap: negate on the way in and on the way out
+h = []
+for x in [3, 9, 4]:
+    heappush(h, -x)
+# 9
+largest = -heappop(h)
 ```
 
 For tuples (priority + payload), pass a comparator that reads the priority slot:
@@ -107,7 +161,25 @@ For tuples (priority + payload), pass a comparator that reads the priority slot:
 const pq = new MinHeap<[number, string]>(([p1], [p2]) => p1 < p2);
 ```
 
-JavaScript has no built-in heap. For comparison: C++ `std::priority_queue` (max-heap by default), Python `heapq` (min-heap, free functions over a list), Java `PriorityQueue`, Rust `BinaryHeap` (max-heap).
+```python
+from heapq import heappush, heappop
+
+# tuples compare left to right, so the priority goes first
+pq = []
+heappush(pq, (2, "write"))
+heappush(pq, (1, "read"))
+priority, task = heappop(pq)
+```
+
+On equal priorities, Python goes on to compare the payloads, which throws if they aren't comparable (e.g. two `dict`s). Put a counter in between: `(priority, next(counter), payload)`, with `counter = itertools.count()`.
+
+### Built-ins
+
+You rarely write the class yourself:
+
+- **Python**: `heapq`, free functions over a plain list. `heappush`, `heappop`, `heapify`, plus `heappushpop` and `heapreplace`, which do both in one sift. `nlargest(k, a)` and `nsmallest(k, a)` are top-$k$ in one call, and `merge(*lists)` lazily merges sorted inputs. Max-heap versions (`heappush_max`, ...) exist since 3.14, so on older versions negate.
+- **JS / TS**: nothing built in. [`@datastructures-js/priority-queue`](https://github.com/datastructures-js/priority-queue) is the common choice, and LeetCode preloads it: `new PriorityQueue<T>((a, b) => a - b)` with `enqueue`, `dequeue`, `front` and `size`. The comparator works as in `sort`.
+- **Elsewhere**: C++ `std::priority_queue` (max-heap), Java `PriorityQueue` (min-heap), Rust `BinaryHeap` (max-heap).
 
 ### Bulk build via `heapify`
 
@@ -133,6 +205,14 @@ function heapify<T>(a: T[], less: (x: T, y: T) => boolean): void {
   // indices >= n/2 are leaves (already valid heaps), so start at the last parent
   for (let i = (a.length >> 1) - 1; i >= 0; i--) siftDown(a, i, less);
 }
+```
+
+```python
+from heapq import heapify
+
+a = [5, 3, 8, 1]
+# in place, O(n), same bottom-up sift-down as the handwritten one
+heapify(a)
 ```
 
 For one-shot top-K queries with a fixed input, this matters; for streaming inserts, you have no choice but per-element pushes.
@@ -162,6 +242,18 @@ function kthLargest(nums: number[], k: number): number {
 }
 ```
 
+```python
+from heapq import heapify, heappushpop
+
+def kth_largest(nums, k):
+    h = nums[:k]
+    heapify(h)
+    for x in nums[k:]:
+        # push x, then pop the smallest, in one step
+        heappushpop(h, x)
+    return h[0]
+```
+
 The common thread: the next decision depends on the extremum of a pool that keeps changing. If the pool were static you'd sort once; if you needed rank queries or deletion by key, you'd need a balanced BST instead.
 
 > [!TIP]
@@ -179,7 +271,7 @@ This is how Dijkstra is usually implemented in practice — pushing a node multi
 ## Heap vs. Other Structures
 
 - **Sorted array / sorted list** — $O(1)$ peek and $O(\log n)$ binary-search insert position, but $O(n)$ to actually insert (shifting elements). Heap wins for streaming inserts.
-- **Balanced BST / order-statistics tree** — supports peek, insert, delete-by-key, and rank queries all in $O(\log n)$. Strictly more general than a heap; pick a heap when you only need the extremum (smaller constants, simpler code).
+- **Balanced BST / order-statistics tree** — supports peek, insert, delete-by-key, and rank queries all in $O(\log n)$. Strictly more general than a heap; pick a heap when you only need the extremum (smaller constants, simpler code). In Python, `SortedList` from the `sortedcontainers` package fills this role.
 - **Bucket / counting structure** — when priorities are small integers, a bucket queue (or a Van Emde Boas tree) beats $\log n$. Worth it only in dense, integer-keyed regimes.
 
 If the problem says "next smallest", "kth largest", "merge sorted streams", "scheduler", or any phrasing that screams "I need the extremum of a changing set", reach for a heap first.

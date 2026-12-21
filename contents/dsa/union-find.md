@@ -48,6 +48,25 @@ class UnionFind {
 }
 ```
 
+```python
+class UnionFind:
+    def __init__(self, n):
+        # representative (parent) pointers
+        # roots satisfy repr[i] == i
+        self.repr = list(range(n))
+
+    def find(self, x):
+        if self.repr[x] != x:
+            # path compression: point x straight at the root, and every node
+            # above it too, as the recursion unwinds
+            self.repr[x] = self.find(self.repr[x])
+        return self.repr[x]
+
+    def union(self, x, y):
+        # hang one root under the other: arbitrary, no balancing yet
+        self.repr[self.find(x)] = self.find(y)
+```
+
 This is already enough for most problems: with path compression, each operation is $O(\log n)$ amortized — flat enough that you won't notice it for contest-sized `n`. The one weak spot is `union` hanging roots arbitrarily: an adversarial union order can grow a long chain before a `find` compresses it.
 
 **Union by rank** closes that gap. `rank[x]` is an upper bound on the height of the tree rooted at `x`; always hang the shorter tree under the taller one so the combined tree stays shallow. Nothing else changes — one new field, one new line in the constructor, and a different `union`:
@@ -68,9 +87,26 @@ union(x: number, y: number): void {
 }
 ```
 
+```python
+# in __init__, alongside repr
+self.rank = [0] * n
+
+def union(self, x, y):
+    x, y = self.find(x), self.find(y)
+    if x == y:
+        return
+    # attach the shorter tree under the taller root
+    if self.rank[x] < self.rank[y]:
+        x, y = y, x
+    self.repr[y] = x
+    # the height only grows when both trees were equally tall
+    if self.rank[x] == self.rank[y]:
+        self.rank[x] += 1
+```
+
 With both optimizations, each operation is $O(\alpha(n))$ amortized — inverse Ackermann, effectively constant for any `n` that fits in memory ($\alpha(n) \le 4$ for $n < 2^{65536}$).
 
-**Recursion caveat.** The recursive `find` can blow the JS stack on adversarial inputs (a long chain before the first compression). For large `n`, use a two-pass iterative version: walk up to the root, then walk again to point everything at it.
+**Recursion caveat.** The recursive `find` can blow the JS stack on adversarial inputs (a long chain before the first compression), and Python's default limit is only 1000 frames. For large `n`, use a two-pass iterative version: walk up to the root, then walk again to point everything at it.
 
 ## Common Variants
 
@@ -128,6 +164,31 @@ function minimumHammingDistance(
   }
   return ans;
 }
+```
+
+```python
+from collections import Counter, defaultdict
+
+def minimum_hamming_distance(source, target, allowed_swaps):
+    # indices landing in the same component can be permuted freely
+    uf = UnionFind(len(source))
+    for a, b in allowed_swaps:
+        uf.union(a, b)
+
+    # root -> the multiset of source values its component holds
+    sets = defaultdict(Counter)
+    for i, x in enumerate(source):
+        sets[uf.find(i)][x] += 1
+
+    # spend one copy of the target value out of its component, or eat the mismatch
+    ans = 0
+    for i, x in enumerate(target):
+        cnt = sets[uf.find(i)]
+        if cnt[x] > 0:
+            cnt[x] -= 1
+        else:
+            ans += 1
+    return ans
 ```
 
 $O(n \cdot \alpha(n) + m \cdot \alpha(n))$ time where `m = allowedSwaps.length`, $O(n)$ space.

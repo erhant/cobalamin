@@ -107,6 +107,52 @@ class SegmentTree {
 }
 ```
 
+```python
+class SegmentTree:
+    def __init__(self, arr):
+        self.n = len(arr)
+        self.tree = [0] * (4 * self.n)
+        if arr:
+            self._build(arr, 1, 0, self.n - 1)
+
+    def _build(self, arr, node, l, r):
+        if l == r:
+            self.tree[node] = arr[l]
+            return
+        m = (l + r) // 2
+        self._build(arr, 2 * node, l, m)
+        self._build(arr, 2 * node + 1, m + 1, r)
+        self.tree[node] = self.tree[2 * node] + self.tree[2 * node + 1]
+
+    def update(self, i, val):
+        self._update(1, 0, self.n - 1, i, val)
+
+    def _update(self, node, l, r, i, val):
+        if l == r:
+            self.tree[node] = val
+            return
+        m = (l + r) // 2
+        if i <= m:
+            self._update(2 * node, l, m, i, val)
+        else:
+            self._update(2 * node + 1, m + 1, r, i, val)
+        # recompute ancestors on the way back up
+        self.tree[node] = self.tree[2 * node] + self.tree[2 * node + 1]
+
+    def query(self, ql, qr):
+        return self._query(1, 0, self.n - 1, ql, qr)
+
+    def _query(self, node, l, r, ql, qr):
+        # disjoint: identity
+        if qr < l or r < ql:
+            return 0
+        # fully covered: cached value
+        if ql <= l and r <= qr:
+            return self.tree[node]
+        m = (l + r) // 2
+        return self._query(2 * node, l, m, ql, qr) + self._query(2 * node + 1, m + 1, r, ql, qr)
+```
+
 Three cases drive every recursion:
 
 | Case             | Test                | Action                       |
@@ -127,6 +173,14 @@ this.tree = new Array(4 * this.n).fill(Infinity);
 this.tree[node] = Math.min(this.tree[2 * node], this.tree[2 * node + 1]);
 // disjoint case:
 return Infinity;
+```
+
+```python
+self.tree = [math.inf] * (4 * self.n)
+# build / update / query:
+self.tree[node] = min(self.tree[2 * node], self.tree[2 * node + 1])
+# disjoint case:
+return math.inf
 ```
 
 The structure of the recursion never changes — only the monoid does. That's why a real-world implementation often takes the identity and merge function as constructor parameters.
@@ -201,6 +255,57 @@ class LazySegTree {
 }
 ```
 
+```python
+class LazySegTree:
+    def __init__(self, n):
+        self.n = n
+        self.tree = [0] * (4 * n)
+        self.lazy = [0] * (4 * n)
+
+    # add val to every element in [ql, qr]
+    def range_add(self, ql, qr, val):
+        self._range_add(1, 0, self.n - 1, ql, qr, val)
+
+    # sum of [ql, qr]
+    def range_sum(self, ql, qr):
+        return self._range_sum(1, 0, self.n - 1, ql, qr)
+
+    # hand this node's pending add to both children
+    def _push(self, node, l, r):
+        if self.lazy[node] == 0:
+            return
+        m = (l + r) // 2
+        self._apply(2 * node, l, m, self.lazy[node])
+        self._apply(2 * node + 1, m + 1, r, self.lazy[node])
+        self.lazy[node] = 0
+
+    # apply val to a node that owns [l, r]
+    def _apply(self, node, l, r, val):
+        self.tree[node] += (r - l + 1) * val
+        self.lazy[node] += val
+
+    def _range_add(self, node, l, r, ql, qr, val):
+        if qr < l or r < ql:
+            return
+        if ql <= l and r <= qr:
+            self._apply(node, l, r, val)
+            return
+        self._push(node, l, r)
+        m = (l + r) // 2
+        self._range_add(2 * node, l, m, ql, qr, val)
+        self._range_add(2 * node + 1, m + 1, r, ql, qr, val)
+        self.tree[node] = self.tree[2 * node] + self.tree[2 * node + 1]
+
+    def _range_sum(self, node, l, r, ql, qr):
+        if qr < l or r < ql:
+            return 0
+        if ql <= l and r <= qr:
+            return self.tree[node]
+        self._push(node, l, r)
+        m = (l + r) // 2
+        return self._range_sum(2 * node, l, m, ql, qr) + self._range_sum(2 * node + 1, m + 1, r, ql, qr)
+```
+
 Two invariants keep the bookkeeping straight:
 
 1. `tree[node]` is always **correct for its range** with respect to every update that has reached it, including its own pending `lazy` that the children haven't seen yet. Lazies still sitting on ancestors are not included, which is why queries `push` on the way down.
@@ -253,6 +358,41 @@ class IterativeSegTree {
     return res;
   }
 }
+```
+
+```python
+class IterativeSegTree:
+    def __init__(self, arr):
+        self.n = len(arr)
+        self.tree = [0] * self.n + arr
+        # descending, so both children 2i and 2i+1 are built before i
+        for i in range(self.n - 1, 0, -1):
+            self.tree[i] = self.tree[2 * i] + self.tree[2 * i + 1]
+
+    def update(self, i, val):
+        i += self.n
+        self.tree[i] = val
+        # walk up; i ^ 1 is i's sibling
+        while i > 1:
+            self.tree[i // 2] = self.tree[i] + self.tree[i ^ 1]
+            i //= 2
+
+    # sum of [l, r]
+    def query(self, l, r):
+        res = 0
+        # switch to leaf indices and a half-open [l, r)
+        l += self.n
+        r += self.n + 1
+        while l < r:
+            if l & 1:
+                res += self.tree[l]
+                l += 1
+            if r & 1:
+                r -= 1
+                res += self.tree[r]
+            l //= 2
+            r //= 2
+        return res
 ```
 
 The trick: `l` and `r` walk up the tree. Whenever `l` is a **right child** (odd), it can't ride up with its parent — collect it and slide right. Symmetrically, `r` is exclusive, so when `r` is odd the node just left of it (`r - 1`, a left child) is collected. This generalizes the four-boundary-node argument from the recursive version into pure index math.

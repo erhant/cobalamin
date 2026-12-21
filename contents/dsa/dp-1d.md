@@ -17,6 +17,15 @@ function climbStairs(n: number): number {
 }
 ```
 
+```python
+def climb_stairs(n):
+    # a = V(i-1), b = V(i)
+    a = b = 1
+    for _ in range(n - 1):
+        a, b = b, a + b
+    return b
+```
+
 $O(n)$ time, $O(1)$ space — and the same skeleton powers anything with a "step in $\{1, 2\}$" or "step in $\{1, 2, 3\}$" style recurrence.
 
 > [!TIP]
@@ -37,6 +46,15 @@ function rob(nums: number[]): number {
   }
   return prev1;
 }
+```
+
+```python
+def rob(nums):
+    # prev1 = best over the houses before x; prev2 = same, excluding x's left neighbor
+    prev2 = prev1 = 0
+    for x in nums:
+        prev2, prev1 = prev1, max(prev1, prev2 + x)
+    return prev1
 ```
 
 State $V(i) = \max(V(i - 1),\, V(i - 2) + \text{nums}[i - 1])$; two scalars suffice. The pattern — "two transitions, one with a per-step cost, one without" — generalizes to "max alternating sum", "min cost to traverse with skip" and many others.
@@ -64,6 +82,16 @@ function maxSubArray(nums: number[]): number {
 }
 ```
 
+```python
+def max_sub_array(nums):
+    # here = best sum of a subarray ending at x; best = max over all x so far
+    best = here = nums[0]
+    for x in nums[1:]:
+        here = max(x, here + x)
+        best = max(best, here)
+    return best
+```
+
 $V(i) = \max(\text{nums}[i],\, V(i - 1) + \text{nums}[i])$, and the answer is $\max_i V(i)$. Picking the right "ending-at-$i$" state is the move worth internalizing — it's also how LIS and "max subarray with one deletion" come out clean.
 
 ### Max Product Subarray
@@ -82,6 +110,17 @@ function maxProduct(nums: number[]): number {
   }
   return best;
 }
+```
+
+```python
+def max_product(nums):
+    # lo / hi = min / max product of a subarray ending at x
+    lo = hi = best = nums[0]
+    for x in nums[1:]:
+        options = (x, x * lo, x * hi)
+        lo, hi = min(options), max(options)
+        best = max(best, hi)
+    return best
 ```
 
 The general lesson: when the operator can flip sign (or otherwise lose order), track both the **min** and the **max** ending at $i$.
@@ -107,6 +146,15 @@ function lengthOfLIS_dp(nums: number[]): number {
 }
 ```
 
+```python
+def length_of_lis_dp(nums):
+    dp = []
+    for i, x in enumerate(nums):
+        # best chain that x can extend, or 0 if it starts a new one
+        dp.append(1 + max((dp[j] for j in range(i) if nums[j] < x), default=0))
+    return max(dp)
+```
+
 Simple, easy to extend (e.g. track predecessor for reconstruction, change `<` to `<=` for longest non-decreasing).
 
 ### $O(n \log n)$ Patience Sorting
@@ -130,7 +178,22 @@ function lengthOfLIS(nums: number[]): number {
 }
 ```
 
+```python
+from bisect import bisect_left
+
+def length_of_lis(nums):
+    tails = []
+    for x in nums:
+        # lower bound: first index with tails[i] >= x
+        i = bisect_left(tails, x)
+        # replace or append; an empty slice at the end appends
+        tails[i:i + 1] = [x]
+    return len(tails)
+```
+
 `tails` is **not** an actual LIS — just optimal tail values, and the array can hold a combination that never occurs in the input. The length is correct regardless. To recover the sequence itself, store, for each `num`, the index `l` it landed at plus the index of the element then sitting at `l - 1`, and walk those predecessors back from the final tail.
+
+**Built-ins**: the inner loop is a plain lower bound: `_.sortedIndex(tails, num)` or Python's `bisect_left(tails, num)`. See [Binary Search](./binary-search.md#built-ins).
 
 > [!TIP]
 > [300 Longest Increasing Subsequence](https://leetcode.com/problems/longest-increasing-subsequence/) · [354 Russian Doll Envelopes](https://leetcode.com/problems/russian-doll-envelopes/) (LIS in 2D after sort) · [673 Number of Longest Increasing Subsequence](https://leetcode.com/problems/number-of-longest-increasing-subsequence/) · [1671 Minimum Number of Removals to Make Mountain Array](https://leetcode.com/problems/minimum-number-of-removals-to-make-mountain-array/)
@@ -150,6 +213,16 @@ function coinChange(coins: number[], amount: number): number {
   }
   return dp[amount] === Infinity ? -1 : dp[amount];
 }
+```
+
+```python
+from math import inf
+
+def coin_change(coins, amount):
+    dp = [0] + [inf] * amount
+    for a in range(1, amount + 1):
+        dp[a] = min((dp[a - c] + 1 for c in coins if c <= a), default=inf)
+    return -1 if dp[amount] == inf else dp[amount]
 ```
 
 Looping `a` outer / coins inner is the classic "unbounded knapsack" indexing — each coin is reusable, since `dp[a - c]` may itself already use `c`. For a min the loop order doesn't matter; for **counting the ways** it does: amount-outer counts ordered sequences (`1+2` and `2+1` separately), coins-outer counts each multiset once — see [Coin Change II](https://leetcode.com/problems/coin-change-ii/) and the 0/1 vs. unbounded discussion in [2D DP § Knapsack](./dp-2d.md#01-knapsack).
@@ -179,6 +252,20 @@ function numDecodings(s: string): number {
 }
 ```
 
+```python
+def num_decodings(s):
+    if s[0] == "0":
+        return 0
+    # prev2 = dp[i-1], prev1 = dp[i]; curr becomes dp[i+1]
+    prev2 = prev1 = 1
+    for i in range(1, len(s)):
+        curr = prev1 if s[i] != "0" else 0
+        if 10 <= int(s[i - 1:i + 1]) <= 26:
+            curr += prev2
+        prev2, prev1 = prev1, curr
+    return prev1
+```
+
 Standard "Fibonacci-shape with feasibility guards." The two `if`s encode the alphabet's structure; everything else is the climbing-stairs skeleton.
 
 > [!TIP]
@@ -200,6 +287,15 @@ function wordBreak(s: string, wordDict: string[]): boolean {
   }
   return dp[s.length];
 }
+```
+
+```python
+def word_break(s, word_dict):
+    words = set(word_dict)
+    dp = [True] + [False] * len(s)
+    for i in range(1, len(s) + 1):
+        dp[i] = any(dp[j] and s[j:i] in words for j in range(i))
+    return dp[-1]
 ```
 
 $O(n^3)$ (the `slice` and `has` are $O(n)$ each). Capping the inner range to $j \ge i - L$ shaves it to $O(n \cdot L^2)$ where $L$ is the max word length, useful when the dictionary has bounded-length words.
@@ -241,6 +337,19 @@ function minCostPaint(costs: number[][]): number {
   }
   return Math.min(...prev);
 }
+```
+
+```python
+def min_cost_paint(costs):
+    # costs[i][c] = cost to paint house i in color c
+    prev = costs[0]
+    for row in costs[1:]:
+        # cheapest way to have painted the previous house in any color but c
+        prev = [
+            x + min(p for c2, p in enumerate(prev) if c2 != c)
+            for c, x in enumerate(row)
+        ]
+    return min(prev)
 ```
 
 For $k$ colors the inner $\min$ is $O(k)$, so total is $O(nk^2)$. With "track the best and second-best from `prev`" precomputation, drop to $O(nk)$ — useful when $k$ is large.

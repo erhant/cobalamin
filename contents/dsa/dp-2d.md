@@ -30,6 +30,20 @@ function knapsack01(weight: number[], value: number[], W: number): number {
 }
 ```
 
+```python
+def knapsack01(weight, value, W):
+    n = len(weight)
+    # not [[0] * (W + 1)] * (n + 1), which repeats the same row object
+    dp = [[0] * (W + 1) for _ in range(n + 1)]
+    for i, (wt, val) in enumerate(zip(weight, value), 1):
+        for w in range(W + 1):
+            # skip this item
+            dp[i][w] = dp[i - 1][w]
+            if wt <= w:
+                dp[i][w] = max(dp[i][w], dp[i - 1][w - wt] + val)
+    return dp[n][W]
+```
+
 Row $i$ depends only on row $i - 1$, so a rolling 1D array works — iterate $w$ **descending** so `dp[w - weight[i-1]]` still refers to the previous row:
 
 ```typescript
@@ -37,6 +51,13 @@ const dp = new Array(W + 1).fill(0);
 for (let i = 0; i < n; i++)
   for (let w = W; w >= weight[i]; w--)
     dp[w] = Math.max(dp[w], dp[w - weight[i]] + value[i]);
+```
+
+```python
+dp = [0] * (W + 1)
+for wt, val in zip(weight, value):
+    for w in range(W, wt - 1, -1):
+        dp[w] = max(dp[w], dp[w - wt] + val)
 ```
 
 ### Unbounded knapsack
@@ -48,6 +69,13 @@ const dp = new Array(W + 1).fill(0);
 for (let i = 0; i < n; i++)
   for (let w = weight[i]; w <= W; w++)
     dp[w] = Math.max(dp[w], dp[w - weight[i]] + value[i]);
+```
+
+```python
+dp = [0] * (W + 1)
+for wt, val in zip(weight, value):
+    for w in range(wt, W + 1):
+        dp[w] = max(dp[w], dp[w - wt] + val)
 ```
 
 That single direction flip is the difference between 0/1 and unbounded. Worth memorizing as a pair.
@@ -77,6 +105,18 @@ function lcs(a: string, b: string): number {
 }
 ```
 
+```python
+def lcs(a, b):
+    dp = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i, x in enumerate(a, 1):
+        for j, y in enumerate(b, 1):
+            if x == y:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    return dp[-1][-1]
+```
+
 Each cell looks at three neighbors: NW (diagonal), N (above), W (left). Rolling-array optimization is possible (keep only two rows), but you'll need a temp variable for the NW value or to write the recurrence diagonally.
 
 To **reconstruct** the actual subsequence, walk back from `(a.length, b.length)`: if `a[i-1] === b[j-1]`, emit the char and go NW; else step to whichever of N / W holds the same value as the current cell (that's the branch the max took).
@@ -88,6 +128,11 @@ Variant: the substring must be contiguous in both strings. Change exactly two th
 ```typescript
 dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : 0;
 best = Math.max(best, dp[i][j]);
+```
+
+```python
+dp[i][j] = dp[i - 1][j - 1] + 1 if a[i - 1] == b[j - 1] else 0
+best = max(best, dp[i][j])
 ```
 
 The "contiguous vs subsequence" distinction often turns into "do mismatches reset to 0 or carry forward."
@@ -118,6 +163,20 @@ function numDistinct(s: string, t: string): number {
 }
 ```
 
+```python
+def num_distinct(s, t):
+    # empty target: one way (use nothing)
+    dp = [[1] + [0] * len(t) for _ in range(len(s) + 1)]
+    for i, x in enumerate(s, 1):
+        for j, y in enumerate(t, 1):
+            # leave x unused
+            dp[i][j] = dp[i - 1][j]
+            # or spend it on y, only when they match
+            if x == y:
+                dp[i][j] += dp[i - 1][j - 1]
+    return dp[-1][-1]
+```
+
 The asymmetry with LCS is the thing to notice: there both `dp[i-1][j]` and `dp[i][j-1]` are options because either string may skip a character. Here `t` must be consumed **entirely**, so only `s` gets to leave — and a match doesn't force a pick, it adds a second way, which is why the two branches are summed instead of maxed.
 
 Same rolling collapse as 0/1 knapsack, for the same reason — iterate `j` **descending** so `dp[j-1]` still holds row `i - 1`:
@@ -128,6 +187,14 @@ dp[0] = 1;
 for (let i = 1; i <= s.length; i++)
   for (let j = t.length; j >= 1; j--)
     if (s[i - 1] === t[j - 1]) dp[j] += dp[j - 1];
+```
+
+```python
+dp = [1] + [0] * len(t)
+for x in s:
+    for j in range(len(t), 0, -1):
+        if x == t[j - 1]:
+            dp[j] += dp[j - 1]
 ```
 
 $O(nm)$ time, $O(m)$ space. Counting DPs overflow fast — LeetCode 115 promises the answer fits in 32 bits, but the intermediate `dp` values are not similarly bounded in the general version; use `BigInt` or a modulus if the problem doesn't guarantee it.
@@ -154,6 +221,20 @@ function editDistance(a: string, b: string): number {
   }
   return dp[a.length][b.length];
 }
+```
+
+```python
+def edit_distance(a, b):
+    # row 0: insert everything; column 0: delete everything
+    dp = [[i + j for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i, x in enumerate(a, 1):
+        for j, y in enumerate(b, 1):
+            if x == y:
+                dp[i][j] = dp[i - 1][j - 1]
+            else:
+                # replace (NW), delete x (N), or insert y (W)
+                dp[i][j] = 1 + min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])
+    return dp[-1][-1]
 ```
 
 Base cases $\text{dp}[i][0] = i$ and $\text{dp}[0][j] = j$ are "delete everything" / "insert everything." When the characters match, the diagonal value is used **without** the `+ 1` — the match is free, edits are only for mismatches.
@@ -188,6 +269,23 @@ function lps(s: string): number {
 }
 ```
 
+```python
+def lps(s):
+    n = len(s)
+    dp = [[0] * n for _ in range(n)]
+    for i in range(n):
+        dp[i][i] = 1
+    for length in range(2, n + 1):
+        for i in range(n - length + 1):
+            j = i + length - 1
+            if s[i] == s[j]:
+                # for length 2 the middle is empty, and dp[i + 1][i] is still 0
+                dp[i][j] = dp[i + 1][j - 1] + 2
+            else:
+                dp[i][j] = max(dp[i + 1][j], dp[i][j - 1])
+    return dp[0][n - 1]
+```
+
 Iterate by **interval length**, not by `i` or `j` directly — the recurrence reads strictly smaller intervals, so length-ascending is the topological order.
 
 **Tip.** LPS$(s)$ = LCS$(s, \text{reverse}(s))$. If you've already implemented LCS, that one-liner gets you LPS for free.
@@ -199,6 +297,11 @@ Contiguous variant. `dp[i][j]` is **boolean** — is `s[i..j]` a palindrome? —
 ```typescript
 // length <= 2: matching endpoints suffice
 dp[i][j] = (s[i] === s[j]) && (j - i < 2 || dp[i + 1][j - 1]);
+```
+
+```python
+# length <= 2: matching endpoints suffice
+dp[i][j] = s[i] == s[j] and (j - i < 2 or dp[i + 1][j - 1])
 ```
 
 Fill with `i` descending (or by length) so `dp[i + 1][j - 1]` is ready. Track the best `(i, j)` as you fill. $O(n^2)$ time and space. The expand-around-center trick (see [Strings § Expand-Around-Center](./strings.md#expand-around-center)) achieves the same $O(n^2)$ time with $O(1)$ space and is usually preferred. For optimal $O(n)$, use [Manacher's](./strings.md#manachers-algorithm).
@@ -222,6 +325,15 @@ for (let r = 1; r < m; r++)
 return dp[n - 1];
 ```
 
+```python
+# row 0 is all 1s; dp[0] stays 1 (column 0), so c starts at 1
+dp = [1] * n
+for _ in range(1, m):
+    for c in range(1, n):
+        dp[c] += dp[c - 1]
+return dp[-1]
+```
+
 Rolling 1D: `dp[c] += dp[c - 1]` is exactly the 2D recurrence $\text{dp}[r][c] = \text{dp}[r-1][c] + \text{dp}[r][c-1]$ with `dp[c]` holding the previous row before the write, then the current row after.
 
 Closed-form alternative: the answer is $\binom{m + n - 2}{m - 1}$ — counting paths is counting sequences of $m - 1$ "downs" and $n - 1$ "rights." See [Counting § Combinations](../math/counting.md#factorials-permutations-combinations).
@@ -232,6 +344,10 @@ Replace `+=` (count) with `min(...) +`. Same shape:
 
 ```typescript
 dp[r][c] = grid[r][c] + Math.min(dp[r - 1][c], dp[r][c - 1]);
+```
+
+```python
+dp[r][c] = grid[r][c] + min(dp[r - 1][c], dp[r][c - 1])
 ```
 
 The combinator changes (`sum` → `min`); the state space and transitions don't.

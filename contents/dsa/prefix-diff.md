@@ -29,14 +29,22 @@ When to reach for them:
 
 ### Prefix Sum
 
-```ts
+```typescript
 const pfx = new Array(nums.length + 1).fill(0);
 for (let i = 0; i < nums.length; i++) {
   pfx[i + 1] = pfx[i] + nums[i];
 }
 ```
 
+```python
+from itertools import accumulate
+
+pfx = list(accumulate(nums, initial=0))
+```
+
 Sum of $\text{nums}[l..r]$ (inclusive) is $\text{pfx}[r + 1] - \text{pfx}[l]$. The leading `0` lets `l = 0` work without a special case — the "empty prefix" is a real, addressable state.
+
+**Built-ins**: in Python, `list(accumulate(nums, initial=0))` from `itertools` gives this exact array. Pass `max` or `min` as the second argument for running extrema.
 
 ### Difference Array
 
@@ -54,6 +62,21 @@ function rangeAdd(l: number, r: number, v: number) {
 
 // after all updates, reconstruct the final array:
 for (let i = 1; i < n; i++) d[i] += d[i - 1];
+```
+
+```python
+from itertools import accumulate
+
+# one extra slot so d[r + 1] stays in bounds when r = n - 1
+d = [0] * (n + 1)
+
+def range_add(l, r, v):
+    d[l] += v
+    # cancellation one past the end
+    d[r + 1] -= v
+
+# after all updates, reconstruct the final array:
+a = list(accumulate(d))[:n]
 ```
 
 The `+v` at `l` "turns on" the increment; the `-v` at `r + 1` "turns it off"; the prefix-sum sweep applies each increment to exactly the positions it should cover. This same cancellation idea — place an effect and place its inverse one step past the range — generalizes to the multiplicative and strided variants later in this chapter.
@@ -88,6 +111,19 @@ for (const n of nums) {
 }
 ```
 
+```python
+from collections import defaultdict
+
+total = 0
+# empty prefix, so subarrays starting at index 0 can match
+seen = defaultdict(int, {0: 1})
+
+for x in nums:
+    total += x
+    ans += seen[total - k]
+    seen[total] += 1
+```
+
 Each match is a left endpoint forming a valid subarray ending here. $O(n)$ time.
 
 ### Count subarrays divisible by $k$
@@ -106,6 +142,21 @@ for (const n of nums) {
   ans += seen.get(rem) ?? 0;
   seen.set(rem, (seen.get(rem) ?? 0) + 1);
 }
+```
+
+```python
+from collections import defaultdict
+
+total = 0
+seen = defaultdict(int, {0: 1})
+
+for x in nums:
+    total += x
+    # Python's % is already in [0, k) for negative numbers
+    rem = total % k
+    # same remainder = divisible
+    ans += seen[rem]
+    seen[rem] += 1
 ```
 
 **Why not $k - \text{rem}$?** That would find pairs where remainders _add_ to $k$, which is a different condition. Divisibility requires $\text{sum}_r \bmod k = \text{sum}_l \bmod k$, not $\text{sum}_r \bmod k + \text{sum}_l \bmod k = k$.
@@ -139,6 +190,20 @@ for (let i = counts.length - 1; i >= 0; i--) {
   sumCounts += counts[i];
   sumPairs += pairCount;
 }
+```
+
+```python
+# sum of counts[k] over k > i
+sum_counts = 0
+# sum of counts[j] * counts[k] over i < j < k
+sum_pairs = 0
+ans = 0
+
+for c in reversed(counts):
+    ans += c * sum_pairs
+    # pairs (i, k > i), added before c joins sum_counts
+    sum_pairs += c * sum_counts
+    sum_counts += c
 ```
 
 Each nesting level becomes one accumulator, turning $O(d^3)$ into $O(d)$.
@@ -195,6 +260,21 @@ for (let r = 0; r < rows; r++) {
 }
 ```
 
+```python
+pfx = [0] * cols
+ans = 0
+
+for row in grid:
+    row_sum = 0
+    for c, x in enumerate(row):
+        row_sum += x
+        # pfx[r-1][c] + row_sum(r, c) = pfx[r][c]
+        pfx[c] += row_sum
+        # or whatever the per-rectangle predicate is
+        if pfx[c] <= k:
+            ans += 1
+```
+
 **$O(C)$ space, $O(R \cdot C)$ time** — time is optimal (every cell must be read). The row-sweep form also collapses the usual three special cases (first row, first column, interior) into a single uniform update: `pfx.fill(0)` correctly represents the empty "row −1" strip.
 
 ### Parallel Monotone State
@@ -206,6 +286,13 @@ const hasX = new Array(cols).fill(false);
 // inside the inner loop (rowHasX resets to false at the start of each row):
 rowHasX ||= grid[r][c] === "X";
 hasX[c] ||= rowHasX;
+```
+
+```python
+has_x = [False] * cols
+# inside the inner loop (row_has_x resets to False at the start of each row):
+row_has_x = row_has_x or grid[r][c] == "X"
+has_x[c] = has_x[c] or row_has_x
 ```
 
 OR is idempotent, so double-counting the overlap doesn't hurt — no subtract term needed. Same pattern works for any associative-idempotent monoid (min, max, bitwise OR/AND, set union).

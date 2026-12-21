@@ -7,6 +7,8 @@ In JavaScript / TypeScript, bitwise operators coerce their operands to **32-bit 
 - Shifts and bitwise ops on values $\ge 2^{31}$ wrap (`1 << 31 === -2147483648`). To read a 32-bit result as unsigned, finish with `x >>> 0`.
 - For wider integers, use `BigInt` — it supports `&`, `|`, `^`, `~`, `<<`, `>>`, but **not** `>>>`.
 
+Python integers have no fixed width: nothing wraps, and there is no `>>>`. Negative numbers act as if they had infinitely many leading ones, so mask to a width first (`x & 0xFFFFFFFF`) when you want 32-bit behavior.
+
 ## Cheat-sheet
 
 | Expression            | Meaning                                               |
@@ -57,13 +59,23 @@ function bitLength(n: number): number {
 }
 ```
 
-For `BigInt` or any width: `n.toString(2).length`.
+```python
+# any size, and 0 for 0
+n.bit_length()
+```
+
+For `BigInt` or any width: `n.toString(2).length`. Python: `n.bit_length()`.
 
 ## Parity
 
 ```typescript
 // 1 if odd, 0 if even
 const isOdd = n & 1;
+```
+
+```python
+# 1 if odd, 0 if even
+is_odd = n & 1
 ```
 
 The generalization is more interesting: `n & ((1 << k) - 1)` is $n \bmod 2^k$ for $n \ge 0$, since the mask keeps only the low $k$ bits. Useful for hashing into power-of-two-sized tables — replaces a `%` with an AND.
@@ -76,6 +88,11 @@ A power of two has exactly one bit set. Subtracting 1 flips that bit and turns e
 function isPowerOfTwo(n: number): boolean {
   return n > 0 && (n & (n - 1)) === 0;
 }
+```
+
+```python
+def is_power_of_two(n):
+    return n > 0 and n & (n - 1) == 0
 ```
 
 The `n > 0` guard matters: $0$ also satisfies `(n & (n - 1)) === 0` and would be falsely classified.
@@ -98,6 +115,17 @@ function popcount(n: number): number {
 }
 ```
 
+```python
+# n must be >= 0: a negative int has infinitely many leading ones, so this never ends
+def popcount(n):
+    c = 0
+    while n:
+        # clear the lowest set bit
+        n &= n - 1
+        c += 1
+    return c
+```
+
 Cost is $O(\text{popcount}(n))$ rather than $O(\log n)$ — beats the naive loop when most bits are zero. For dense masks the SWAR version is faster and branch-free:
 
 ```typescript
@@ -113,7 +141,16 @@ function popcount32(n: number): number {
 }
 ```
 
+```python
+# built in since 3.10, any size
+n.bit_count()
+# before that
+bin(n).count("1")
+```
+
 The magic constants pair up bits, then nibbles, then bytes; the final multiply broadcasts every byte's count into the top byte, and the shift extracts it.
+
+**Built-ins**: Python has `n.bit_count()` (3.10+), C++ `std::popcount`, Rust `n.count_ones()`. JS has none.
 
 > [!TIP]
 > [191 Number of 1 Bits](https://leetcode.com/problems/number-of-1-bits/) · [338 Counting Bits](https://leetcode.com/problems/counting-bits/) · [231 Power of Two](https://leetcode.com/problems/power-of-two/)
@@ -133,6 +170,18 @@ while (m) {
 }
 ```
 
+```python
+m = mask
+while m:
+    # isolate
+    lsb = m & -m
+    # index
+    i = lsb.bit_length() - 1
+    # ... use i ...
+    # clear (equivalently m &= m - 1)
+    m ^= lsb
+```
+
 `Math.clz32` is hardware-backed (CLZ instruction) on modern engines, making this the cleanest way to recover a bit's _index_ rather than its mask.
 
 ## Bit smearing
@@ -147,6 +196,11 @@ x |= x >>> 2;
 x |= x >>> 4;
 x |= x >>> 8;
 x |= x >>> 16;
+```
+
+```python
+# the smeared value is all ones up to the highest set bit
+x = (1 << n.bit_length()) - 1
 ```
 
 After the cascade, every bit from the top of $n$ down to bit 0 is 1 — i.e. $x = 2^{\lfloor \log_2 n \rfloor + 1} - 1$, one less than the next power of two $\ge n$. For 64-bit values add `x |= x >>> 32` (in `BigInt`).
@@ -170,6 +224,11 @@ function nextPow2(n: number): number {
 }
 ```
 
+```python
+def next_pow2(n):
+    return 1 if n <= 1 else 1 << (n - 1).bit_length()
+```
+
 **Round down** — largest power of two $\le n$. One shift from the highest set bit:
 
 ```typescript
@@ -177,6 +236,12 @@ function prevPow2(n: number): number {
   // requires n > 0
   return 1 << (31 - Math.clz32(n));
 }
+```
+
+```python
+def prev_pow2(n):
+    # requires n > 0
+    return 1 << (n.bit_length() - 1)
 ```
 
 The pre-`Math.clz32` idiom was "smear, then `(x + 1) >>> 1`" — same idea, more steps.
@@ -198,6 +263,20 @@ function reverse32(n: number): number {
   // swap 16-bit halves
   return ((n >>> 16) | (n << 16)) >>> 0;
 }
+```
+
+```python
+def reverse32(n):
+    # swap adjacent bits, then groups of 2, 4, 8 and 16
+    for width, mask in (
+        (1, 0x55555555),
+        (2, 0x33333333),
+        (4, 0x0F0F0F0F),
+        (8, 0x00FF00FF),
+        (16, 0x0000FFFF),
+    ):
+        n = (n >> width & mask) | (n & mask) << width
+    return n
 ```
 
 The mask `0xaaaaaaaa` is `1010…1010` (every odd bit), `0x55555555` is `0101…0101` (every even bit) — they're complements. Each pair `(0xaa…, 0x55…)`, `(0xcc…, 0x33…)`, `(0xf0…, 0x0f…)`, `(0xff00…, 0x00ff…)` is the same complementary split at the next granularity. The final `>>> 0` re-reads the result as unsigned.

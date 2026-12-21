@@ -32,6 +32,20 @@ function longestValid(nums: number[]): number {
 }
 ```
 
+```python
+def longest_valid(nums):
+    best = l = 0
+    for r, x in enumerate(nums):
+        # add/remove maintain whatever window state is_valid reads (counts, sum, ...)
+        add(x)
+        # shrink until the window is legal again
+        while not is_valid():
+            remove(nums[l])
+            l += 1
+        best = max(best, r - l + 1)
+    return best
+```
+
 Concretely, for the longest substring with no repeated character, "shrink until valid" is a single jump — the left edge can leap straight past the previous occurrence:
 
 ```typescript
@@ -48,6 +62,18 @@ function lengthOfLongestSubstring(s: string): number {
   }
   return best;
 }
+```
+
+```python
+def length_of_longest_substring(s):
+    last_seen = {}
+    best = l = 0
+    for r, c in enumerate(s):
+        # max: only jump if the duplicate is inside the current window
+        l = max(l, last_seen.get(c, -1) + 1)
+        last_seen[c] = r
+        best = max(best, r - l + 1)
+    return best
 ```
 
 Three window shapes, and the one that trips people up is the second:
@@ -92,6 +118,22 @@ function triangleNumber(nums: number[]): number {
 }
 ```
 
+```python
+def triangle_number(nums):
+    nums = sorted(nums)
+    ans = 0
+    for ci in range(len(nums) - 1, 1, -1):
+        ai, bi = 0, ci - 1
+        while ai < bi:
+            if nums[ai] + nums[bi] > nums[ci]:
+                # sorted, so every a in [ai, bi) also works with this b
+                ans += bi - ai
+                bi -= 1
+            else:
+                ai += 1
+    return ans
+```
+
 The payoff is `ans += bi - ai`: the converging pattern counts **many valid pairs per step** instead of visiting them. $O(n^2)$ total.
 
 ### Three Sum
@@ -125,6 +167,33 @@ function threeSum(nums: number[]): number[][] {
 }
 ```
 
+```python
+def three_sum(nums):
+    nums = sorted(nums)
+    ans = []
+    for ai, a in enumerate(nums):
+        # skip duplicate values for the fixed element
+        if ai > 0 and a == nums[ai - 1]:
+            continue
+        bi, ci = ai + 1, len(nums) - 1
+        while bi < ci:
+            total = a + nums[bi] + nums[ci]
+            if total < 0:
+                bi += 1
+            elif total > 0:
+                ci -= 1
+            else:
+                ans.append([a, nums[bi], nums[ci]])
+                # advance past every copy of both values, don't stop at the first hit
+                while bi < ci and nums[bi] == nums[bi + 1]:
+                    bi += 1
+                while bi < ci and nums[ci] == nums[ci - 1]:
+                    ci -= 1
+                bi += 1
+                ci -= 1
+    return ans
+```
+
 > [!TIP]
 > [15 3Sum](https://leetcode.com/problems/3sum/) · [11 Container With Most Water](https://leetcode.com/problems/container-with-most-water/) · [42 Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) · [977 Squares of a Sorted Array](https://leetcode.com/problems/squares-of-a-sorted-array/) · [611 Valid Triangle Number](https://leetcode.com/problems/valid-triangle-number/)
 
@@ -145,6 +214,19 @@ for (let ai = 0; ai < nums.length - 2; ai++) {
 }
 ```
 
+```python
+n = len(nums)
+for ai in range(n - 2):
+    ti = ai + 2
+    for bi in range(ai + 1, n - 1):
+        # never let the shared pointer fall behind the inner index
+        ti = max(ti, bi + 1)
+        while ti < n and still_valid(ai, bi, ti):
+            ti += 1
+        # every t in (bi, ti) is valid for this (ai, bi)
+        ans += ti - bi - 1
+```
+
 Drops $O(n^2 \log n)$ (binary searching the bound each time) to $O(n^2)$. The correctness requirement is monotonicity: growing `bi` must never move `ti` backwards.
 
 ## Window as a Running Count
@@ -163,6 +245,20 @@ function countPairsWithin(arr: string[], from: string, to: string, limit: number
   }
   return count;
 }
+```
+
+```python
+def count_pairs_within(arr, frm, to, limit):
+    active = count = 0
+    for i, x in enumerate(arr):
+        # the `frm` at i - limit - 1 just fell out of reach of position i
+        if i - limit - 1 >= 0 and arr[i - limit - 1] == frm:
+            active -= 1
+        if x == to:
+            count += active
+        if x == frm:
+            active += 1
+    return count
 ```
 
 One pass, $O(n)$, no explicit second pointer — the expiry index `i - limit - 1` _is_ the left edge. Order matters: expire, then count, then admit, or an element pairs with itself.

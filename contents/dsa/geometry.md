@@ -29,6 +29,12 @@ function cross(o: P, a: P, b: P): number {
 }
 ```
 
+```python
+# cross product of OA and OB
+def cross(o, a, b):
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+```
+
 The magnitude is the area of the parallelogram spanned by the two vectors, so the area of triangle $OAB$ is $|\text{cross}| / 2$.
 
 The **dot product** $a_x b_x + a_y b_y = |\vec{a}||\vec{b}|\cos\theta$ is its partner: its sign says whether the angle is acute ($>0$), right ($=0$), or obtuse ($<0$).
@@ -69,6 +75,29 @@ function intersects(a: P, b: P, c: P, d: P): boolean {
 }
 ```
 
+```python
+# q is collinear with segment pr; is it within its bounding box?
+def on_segment(p, q, r):
+    return (
+        min(p[0], r[0]) <= q[0] <= max(p[0], r[0])
+        and min(p[1], r[1]) <= q[1] <= max(p[1], r[1])
+    )
+
+def intersects(a, b, c, d):
+    d1, d2 = cross(a, b, c), cross(a, b, d)
+    d3, d4 = cross(c, d, a), cross(c, d, b)
+    # proper crossing: strict opposite signs on both sides
+    if (d1 < 0 < d2 or d2 < 0 < d1) and (d3 < 0 < d4 or d4 < 0 < d3):
+        return True
+    # touching / overlapping: an endpoint lies on the other segment
+    return (
+        (d1 == 0 and on_segment(a, c, b))
+        or (d2 == 0 and on_segment(a, d, b))
+        or (d3 == 0 and on_segment(c, a, d))
+        or (d4 == 0 and on_segment(c, b, d))
+    )
+```
+
 Compare signs explicitly instead of testing `d1 * d2 < 0`, because the product can overflow even when each factor fits.
 
 ## Polygon Area (Shoelace)
@@ -92,6 +121,15 @@ function area2(poly: P[]): number {
   // twice the signed area, which stays an integer for integer input
   return s;
 }
+```
+
+```python
+def area2(poly):
+    # twice the signed area, which stays an integer for integer input
+    return sum(
+        x1 * y2 - x2 * y1
+        for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1])
+    )
 ```
 
 **Pick's theorem** links area to lattice points for integer polygons: $A = I + B/2 - 1$, where $I$ counts interior points and $B$ counts boundary points. Edge $(dx, dy)$ contributes $\gcd(|dx|, |dy|)$ boundary points.
@@ -126,6 +164,26 @@ function convexHull(pts: P[]): P[] {
 }
 ```
 
+```python
+def convex_hull(pts):
+    # tuples already sort by (x, y)
+    pts = sorted(pts)
+    if len(pts) < 3:
+        return pts
+    hull = []
+    # lower hull, then upper hull
+    for points in (pts, pts[::-1]):
+        start = len(hull)
+        for p in points:
+            # `<= 0` drops collinear points; use `< 0` to keep them
+            while len(hull) >= start + 2 and cross(hull[-2], hull[-1], p) <= 0:
+                hull.pop()
+            hull.append(p)
+        # the last point of each pass is the first of the next
+        hull.pop()
+    return hull
+```
+
 The output is counter-clockwise, starting from the lowest-leftmost point.
 
 Edge cases:
@@ -155,6 +213,18 @@ function inside(poly: P[], [x, y]: P): boolean {
   }
   return res;
 }
+```
+
+```python
+def inside(poly, pt):
+    x, y = pt
+    res = False
+    # every edge, including the closing one
+    for (xi, yi), (xj, yj) in zip(poly, poly[1:] + poly[:1]):
+        # edge spans the ray's y (so yi != yj), and the crossing is to the right of x
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            res = not res
+    return res
 ```
 
 Points exactly on the boundary are ambiguous here. If they matter, check `cross(...) === 0 && onSegment(...)` against each edge first. For a **convex** polygon, an $O(\log n)$ test exists: binary search the fan of triangles around $p_0$ by cross-product sign.

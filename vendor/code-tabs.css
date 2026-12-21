@@ -1,0 +1,33 @@
+/* TypeScript / Python tabs, built by code-tabs.js */
+.code-tabs {
+  margin: 1em 0;
+}
+.code-tabs > pre {
+  margin: 0;
+}
+html[data-code-lang="typescript"] .code-tabs > pre:has(> code.language-python),
+html[data-code-lang="python"] .code-tabs > pre:has(> code.language-typescript) {
+  display: none;
+}
+.code-tabs-bar {
+  display: flex;
+  gap: 4px;
+}
+.code-tabs-bar button {
+  padding: 4px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.8em;
+  opacity: 0.65;
+  cursor: pointer;
+}
+.code-tabs-bar button:hover {
+  opacity: 1;
+}
+.code-tabs-bar button[aria-pressed="true"] {
+  border-bottom-color: var(--links);
+  opacity: 1;
+}

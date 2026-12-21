@@ -51,6 +51,27 @@ function bfs01(start: number, adj: [number, number][][]): number[] {
 }
 ```
 
+```python
+from collections import deque
+from math import inf
+
+# adj[u]: (v, w) with w in {0, 1}
+def bfs01(start, adj):
+    dist = [inf] * len(adj)
+    dist[start] = 0
+    dq = deque([start])
+    while dq:
+        u = dq.popleft()
+        for v, w in adj[u]:
+            if dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+                if w == 0:
+                    dq.appendleft(v)
+                else:
+                    dq.append(v)
+    return dist
+```
+
 This is $O(V + E)$. Typical use: a grid where moving along an arrow is free and changing direction costs 1, or a cell can be entered by "breaking a wall" for cost 1.
 
 > [!TIP]
@@ -82,6 +103,28 @@ function dijkstra(start: number, adj: [number, number][][]): number[] {
   }
   return dist;
 }
+```
+
+```python
+from heapq import heappush, heappop
+from math import inf
+
+def dijkstra(start, adj):
+    dist = [inf] * len(adj)
+    dist[start] = 0
+    # (dist, node)
+    pq = [(0, start)]
+    while pq:
+        d, u = heappop(pq)
+        # stale entry: a shorter path was already processed
+        if d > dist[u]:
+            continue
+        for v, w in adj[u]:
+            nd = d + w
+            if nd < dist[v]:
+                dist[v] = nd
+                heappush(pq, (nd, v))
+    return dist
 ```
 
 $O((V + E) \log V)$ with a binary heap. JS has no built-in priority queue — bring your own ([Heaps](./heap.md) has a ~30 line array-backed one).
@@ -128,6 +171,26 @@ function bellmanFord(n: number, edges: [number, number, number][], start: number
 }
 ```
 
+```python
+from math import inf
+
+# returns None if a negative cycle is reachable from start
+def bellman_ford(n, edges, start):
+    dist = [inf] * n
+    dist[start] = 0
+    # round n is the extra one: it still improves only on a negative cycle
+    for _ in range(n):
+        changed = False
+        for u, v, w in edges:
+            if dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+                changed = True
+        # nothing moved this round: everything is final already
+        if not changed:
+            return dist
+    return None
+```
+
 This is $O(VE)$. Skipping vertices with `dist[u] === Infinity` comes for free, because `Infinity + w` is never smaller than anything.
 
 **At most $k$ edges.** Run exactly $k$ rounds, and relax each round from a **copy** of the previous round's `dist`. Without the copy, a single round can chain several edges together. This is the clean solution to LC 787.
@@ -152,6 +215,17 @@ function floydWarshall(d: number[][]): void {
     }
   }
 }
+```
+
+```python
+# d: V x V matrix, d[i][i] = 0, d[i][j] = w or inf; updated in place
+def floyd_warshall(d):
+    n = len(d)
+    # k outermost: step k needs d[i][k] and d[k][j] to already allow stops 0..k-1
+    for k in range(n):
+        for i in range(n):
+            for j in range(n):
+                d[i][j] = min(d[i][j], d[i][k] + d[k][j])
 ```
 
 This is $O(V^3)$ time and $O(V^2)$ space, practical up to $V \approx 500$. Negative edges are fine. A negative cycle shows up afterwards as some $d[i][i] < 0$.

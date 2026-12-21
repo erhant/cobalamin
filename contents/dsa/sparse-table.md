@@ -30,6 +30,26 @@ class SparseTable {
 }
 ```
 
+```python
+class SparseTable:
+    def __init__(self, a, op):
+        self.op = op
+        # sp[k][i]: op over a[i : i + 2^k]
+        self.sp = [a]
+        half = 1
+        while 2 * half <= len(a):
+            prev = self.sp[-1]
+            # a window of 2^k is two adjacent windows of 2^(k-1); zip stops at the last full one
+            self.sp.append([op(x, y) for x, y in zip(prev, prev[half:])])
+            half *= 2
+
+    # op over a[l..r], inclusive
+    def query(self, l, r):
+        # largest k with 2^k <= length; one window starts at l, the other ends at r
+        k = (r - l + 1).bit_length() - 1
+        return self.op(self.sp[k][l], self.sp[k][r - (1 << k) + 1])
+```
+
 `31 - Math.clz32(x)` is $\lfloor \log_2 x \rfloor$ (see [Bit Manipulation](./bits.md)). Precomputing a `log[]` table instead is the same speed in practice.
 
 Each level `k` doubles the window, which is the same doubling idea as [Binary Lifting](./binary-lifting.md): there it doubles jumps up a tree, here it doubles windows along an array.

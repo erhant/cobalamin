@@ -20,7 +20,9 @@ It is the same move as [Prefix Sums](./prefix-diff.md), except the left part has
 
 In JS the catch is that a `number` is exact only up to $2^{53}$, so the usual $M \approx 10^9$ overflows on the first multiplication. Picking both primes below $2^{26}$ keeps every product under $2^{52}$. Two of them together give a combined modulus of about $4.5 \cdot 10^{15}$, and the pair still packs into one safe integer for use as a `Map` / `Set` key.
 
-In hex they are easy to remember: `M1 = 0x3fffffb` and `M2 = 0x3ffffe5`, both a `3`, four `f`s, then `fb` (Fenerbahçe) or `e5` (the E5 highway in Turkey).
+Python integers never overflow, so its version uses a single prime, $M = 2^{61} - 1$, instead of the pair.
+
+In hex the two small primes are easy to remember: `M1 = 0x3fffffb` and `M2 = 0x3ffffe5`, both a `3`, four `f`s, then `fb` (Fenerbahçe) or `e5` (the E5 highway in Turkey).
 
 ```typescript
 // both primes are below 2^26, so a product of two residues stays under 2^52 and exact in a number
@@ -62,6 +64,29 @@ class RollingHash {
 }
 ```
 
+```python
+from random import randrange
+
+# ints don't overflow, so one large prime replaces the pair of small ones
+M = (1 << 61) - 1
+# random base: an input built to collide for one fixed base won't collide for this
+B = randrange(1000, M - 1000)
+
+class RollingHash:
+    # values must be integers in [0, M - 1), so no compression up to about 2 * 10^18
+    def __init__(self, a):
+        self.h = [0]
+        self.p = [1]
+        for x in a:
+            # + 1 so a zero still counts: otherwise [0, 5] and [5] share a hash
+            self.h.append((self.h[-1] * B + x + 1) % M)
+            self.p.append(self.p[-1] * B % M)
+
+    # hash of a[l:r]
+    def get(self, l, r):
+        return (self.h[r] - self.h[l] * self.p[r - l]) % M
+```
+
 $O(n)$ to build, $O(1)$ per `get`. For a string, pass its char codes: `new RollingHash(Array.from(s, (c) => c.charCodeAt(0)))`. Values up to $10^9$ or negative values should be compressed to ranks first: sort the distinct values and replace each value with its index. Reducing them mod $M$ instead would merge values that differ by a multiple of $M$.
 
 To compare subarrays of different lengths, compare the lengths too. The hash alone doesn't encode them.
@@ -86,6 +111,23 @@ function windowHashes(a: number[], k: number): number[] {
   }
   return out;
 }
+```
+
+```python
+# hash of every length-k window of a
+def window_hashes(a, k):
+    # weight of the leftmost element in a window: B^(k-1)
+    top = pow(B, k - 1, M)
+    h = 0
+    out = []
+    for i, x in enumerate(a):
+        # remove a[i - k], which carries the top weight
+        if i >= k:
+            h -= (a[i - k] + 1) * top
+        h = (h * B + x + 1) % M
+        if i >= k - 1:
+            out.append(h)
+    return out
 ```
 
 To find a pattern in a text, compare each window's hash against the pattern's hash, and confirm a hit with a direct compare if false positives matter. For a single pattern, [KMP or the Z-function](./strings.md#pattern-matching) are exact and just as fast. Hashing pays off with many patterns of the same length, or once the comparison is between arbitrary subarrays.
@@ -121,6 +163,31 @@ function longestDupSubstring(s: string): string {
   }
   return s.slice(start, start + lo);
 }
+```
+
+```python
+def longest_dup_substring(s):
+    h = RollingHash(map(ord, s))
+
+    # start of some substring of the given length that occurs twice, or -1
+    def find(length):
+        seen = set()
+        for i in range(len(s) - length + 1):
+            k = h.get(i, i + length)
+            if k in seen:
+                return i
+            seen.add(k)
+        return -1
+
+    lo, hi, start = 0, len(s) - 1, 0
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        i = find(mid)
+        if i == -1:
+            hi = mid - 1
+        else:
+            lo, start = mid, i
+    return s[start:start + lo]
 ```
 
 The same skeleton gives the longest common subarray of two or more arrays. Collect window hashes per array and intersect the sets.

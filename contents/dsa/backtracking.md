@@ -18,7 +18,7 @@ Three things determine efficiency, in order of importance:
 
 ## General Outline
 
-```ts
+```typescript
 function backtrack(state: State): void {
     // full solution
     if (IS_COMPLETE(state)) {
@@ -42,6 +42,27 @@ function backtrack(state: State): void {
         UNDO(candidate, state);
     }
 }
+```
+
+```python
+def backtrack(state):
+    # full solution
+    if is_complete(state):
+        # record a copy of `state`, not the live one!
+        record(state.copy())
+        return
+
+    for candidate in candidates(state):
+        # prune: don't even recurse
+        if not is_valid(candidate, state):
+            continue
+
+        # choose: extend the state
+        apply(candidate, state)
+        # explore: recurse
+        backtrack(state)
+        # un-choose: restore for the next sibling
+        undo(candidate, state)
 ```
 
 Five slots to fill for any problem:
@@ -120,6 +141,36 @@ function permute(nums: number[]): number[][] {
 }
 ```
 
+```python
+def permute(nums):
+    result, current = [], []
+    used = [False] * len(nums)
+
+    def backtrack():
+        if len(current) == len(nums):
+            # snapshot!
+            result.append(current[:])
+            return
+
+        for i, x in enumerate(nums):
+            if used[i]:
+                continue
+
+            # choose
+            current.append(x)
+            used[i] = True
+
+            # explore
+            backtrack()
+
+            # un-choose
+            current.pop()
+            used[i] = False
+
+    backtrack()
+    return result
+```
+
 > [!TIP]
 > [46 Permutations](https://leetcode.com/problems/permutations/) · [47 Permutations II](https://leetcode.com/problems/permutations-ii/) · [17 Letter Combinations of a Phone Number](https://leetcode.com/problems/letter-combinations-of-a-phone-number/) · [78 Subsets](https://leetcode.com/problems/subsets/) · [90 Subsets II](https://leetcode.com/problems/subsets-ii/)
 
@@ -147,6 +198,24 @@ function backtrack(start: number) {
     sum -= candidates[i];
   }
 }
+```
+
+```python
+# start with backtrack(0, target); passing the remainder down needs no undo
+def backtrack(start, remaining):
+    if remaining == 0:
+        ans.append(comb[:])
+        return
+
+    for i in range(start, len(candidates)):
+        x = candidates[i]
+        if x > remaining:
+            continue
+
+        comb.append(x)
+        # reuse allowed
+        backtrack(i, remaining - x)
+        comb.pop()
 ```
 
 The `start` index prevents order-based duplicates (e.g. `[2,3]` vs `[3,2]`).
@@ -179,6 +248,29 @@ function backtrack(start: number) {
 }
 ```
 
+```python
+candidates.sort()
+
+def backtrack(start, remaining):
+    if remaining == 0:
+        ans.append(comb[:])
+        return
+
+    for i in range(start, len(candidates)):
+        x = candidates[i]
+        # sorted, so everything after x is too large as well
+        if x > remaining:
+            break
+        # skip dup
+        if i > start and x == candidates[i - 1]:
+            continue
+
+        comb.append(x)
+        # no reuse
+        backtrack(i + 1, remaining - x)
+        comb.pop()
+```
+
 The `i > start` check is key: it allows picking a duplicate value deeper in the recursion (e.g. `[1, 1, 6]`) but prevents trying the same value twice at the same level.
 
 ## Subsets
@@ -198,11 +290,24 @@ function backtrack(start: number) {
 }
 ```
 
+```python
+def backtrack(start):
+    # record at EVERY level, not just a base case
+    ans.append(cur[:])
+    for i in range(start, len(nums)):
+        cur.append(nums[i])
+        # move past i, not past start
+        backtrack(i + 1)
+        cur.pop()
+```
+
 **Common mistake:** using `backtrack(start + 1)` instead of `backtrack(i + 1)`. This must advance from the **picked index**, not the level's start. Otherwise earlier indices get reconsidered.
 
 **How non-consecutive subsets like `[1, 3]` are generated:** after picking `1` at `i=0` and recursing, the inner call picks `2` at `i=1`, backtracks (pops `2`), then the `for` loop **continues** to `i=2` and picks `3`. The loop naturally skips elements — no explicit "skip" logic needed.
 
 With `start` index, the `used` array is unnecessary — the index range already prevents revisiting.
+
+**Built-ins**: Python's `itertools` has `permutations(a)`, `combinations(a, k)`, `combinations_with_replacement(a, k)` and `product(a, b)`. They are lazy, but they can't prune, so write the recursion when most branches die early. They also go by position: duplicate values give duplicate results.
 
 ## Generate Parentheses
 
@@ -238,6 +343,27 @@ function generateParenthesis(n: number): string[] {
   backtrack(0, 0);
   return ans;
 }
+```
+
+```python
+def generate_parenthesis(n):
+    ans, cur = [], []
+
+    def backtrack(opened, closed):
+        if len(cur) == 2 * n:
+            ans.append("".join(cur))
+            return
+        if opened < n:
+            cur.append("(")
+            backtrack(opened + 1, closed)
+            cur.pop()
+        if closed < opened:
+            cur.append(")")
+            backtrack(opened, closed + 1)
+            cur.pop()
+
+    backtrack(0, 0)
+    return ans
 ```
 
 Counters travel as parameters (cheap, immutable copies); the prefix stays a mutable list. Note that there's no `IS_VALID` check here at all — validity is baked into the two `if` guards, which is the cleanest form of pruning: invalid extensions are never generated in the first place, rather than generated and rejected.

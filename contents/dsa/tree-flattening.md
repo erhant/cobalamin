@@ -16,6 +16,24 @@ function dfs(u: number, p: number): void {
 dfs(0, -1);
 ```
 
+```python
+tin = [0] * n
+tout = [0] * n
+# nodes in entry order; its length is the timer
+order = []
+
+def dfs(u, p):
+    tin[u] = len(order)
+    order.append(u)
+    for v in adj[u]:
+        if v != p:
+            dfs(v, u)
+    # the largest tin inside u's subtree
+    tout[u] = len(order) - 1
+
+dfs(0, -1)
+```
+
 On a general graph the same entry/exit times still work, but they flatten the **DFS spanning tree**, not the graph. They answer "is $u$ an ancestor of $v$ in the DFS tree" and drive the low-link algorithms for bridges and articulation points. The subtree-as-range trick only describes that spanning tree.
 
 ## What It Enables
